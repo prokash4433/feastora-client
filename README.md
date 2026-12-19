@@ -108,18 +108,35 @@ Defined in [`.env.example`](.env.example) — copy to `.env.local`.
 
 ```
 src/
-├── app/                 # App Router routes, layouts, error/loading UI
-│   ├── layout.tsx       # Root layout: fonts + metadata
-│   ├── page.tsx         # Home (Stage-1 placeholder)
-│   ├── error.tsx        # Route error boundary
-│   └── not-found.tsx    # Custom 404
+├── app/
+│   ├── layout.tsx            # Root layout: fonts, metadata, AuthProvider
+│   ├── error.tsx             # Route error boundary
+│   ├── not-found.tsx         # Custom 404
+│   ├── proxy.ts              # Next 16 proxy — auth guards (Stage 2)
+│   ├── (public)/             # /, /packages, /packages/[id], /about, /contact
+│   ├── (auth)/               # /login, /register
+│   └── (dashboard)/dashboard/# customer / manager / admin dashboards
 ├── components/
-│   ├── ui/              # shadcn/ui primitives
-│   └── <feature>/       # feature components (later stages)
+│   ├── ui/                   # shadcn/ui primitives
+│   ├── shared/               # Logo, Button, Modal, Loader, states, Pagination
+│   ├── layout/               # Navbar, Footer, MobileMenu, UserDropdown
+│   └── <feature>/            # home, packages, booking, dashboard, ai
 ├── lib/
-│   ├── env.ts           # zod-validated NEXT_PUBLIC_* env
-│   └── utils.ts         # cn() helper
-└── types/               # shared DTO types (later stages)
+│   ├── env.ts                # zod-validated NEXT_PUBLIC_* env
+│   ├── api-client.ts         # typed fetch transport (envelope + ApiError)
+│   ├── auth-client.ts        # Better Auth client (Stage 2)
+│   ├── constants.ts          # nav links, auth and dashboard routes
+│   ├── validation/           # client-side zod schemas (Stage 2+)
+│   └── utils.ts              # cn() helper
+├── services/                 # domain API services, one per resource
+├── hooks/                    # useAuth, useDebounce, useMediaQuery
+├── providers/                # AuthProvider (session context)
+├── types/                    # shared DTOs: api, auth, package, booking, payment
+└── utils/                    # format (money/dates) + form validators
+public/
+├── images/{hero,packages,categories,menu-items,testimonials}/
+├── logo/
+└── icons/
 ```
 
 ## Documentation
