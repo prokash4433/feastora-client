@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { ChefHat, ChevronDown, LayoutDashboard, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { AUTH_ROUTES, DASHBOARD_ROUTES, NAV_LINKS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { signOut } from "@/services/auth.service";
 
 /** Which chrome the link belongs to: the desktop bar or the mobile panel. */
 type NavLinkVariant = "bar" | "row";
@@ -120,11 +121,12 @@ function NavLink({ href, label, variant, onClick }: NavLinkProps) {
  * navigation text and icons, red buttons with white text — one consistent
  * black-and-red identity across desktop bar and mobile menu.
  *
- * Session state comes from AuthProvider (Stage 1 always reports logged out;
- * Stage 2 backs it with Better Auth and wires the Logout action, FR-016).
+ * Session state comes from AuthProvider (backed by Better Auth); Logout
+ * revokes the session server-side and returns to the home page (FR-016).
  */
 export function Navbar() {
   const { status, user } = useAuth();
+  const router = useRouter();
   const isAuthenticated = status === "authenticated" && user !== null;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -150,6 +152,24 @@ export function Navbar() {
   }, [menuOpen]);
 
   const closeMobile = () => setMobileOpen(false);
+
+  /**
+   * Secure logout (FR-016): Better Auth revokes the session and clears the
+   * cookie, the cached JWT is dropped, then the user returns home. A failed
+   * sign-out still leaves the page — the server-side session is authoritative
+   * and the next request simply re-checks it.
+   */
+  const handleLogout = async () => {
+    setMenuOpen(false);
+    closeMobile();
+    try {
+      await signOut();
+    } catch (error) {
+      console.error("[auth] sign-out failed:", error);
+    }
+    router.push("/");
+    router.refresh();
+  };
 
   const initials = user
     ? user.name
@@ -269,8 +289,7 @@ export function Navbar() {
                   <button
                     type="button"
                     role="menuitem"
-                    // Stage 2: replace with Better Auth signOut() (FR-016).
-                    onClick={() => setMenuOpen(false)}
+                    onClick={handleLogout}
                     className="flex w-full items-center gap-2.5 px-4 py-3 text-sm font-medium text-red-500 transition-colors hover:bg-red-600 hover:text-white"
                   >
                     <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -319,10 +338,9 @@ export function Navbar() {
                   >
                     Dashboard
                   </Link>
-                  {/* Stage 2: wire Better Auth signOut() (FR-016). */}
                   <button
                     type="button"
-                    onClick={closeMobile}
+                    onClick={handleLogout}
                     className="rounded-md border border-red-600 px-4 py-2.5 text-center text-sm font-semibold text-red-500 transition-colors hover:bg-red-600 hover:text-white"
                   >
                     Logout

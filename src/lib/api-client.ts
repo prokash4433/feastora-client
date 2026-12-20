@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { getJwt, peekJwt } from "@/lib/jwt-cache";
 import type { ApiEnvelope } from "@/types/api";
 
 /** Error thrown for any non-successful API response. */
@@ -21,6 +22,13 @@ interface RequestOptions {
   body?: unknown;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  /**
+   * Attach the Better Auth JWT as `Authorization: Bearer …` (CH-2). When the
+   * in-memory cache is cold the token is fetched from `/api/auth/token`
+   * first; without a session the request still goes out unauthenticated and
+   * the API answers 401.
+   */
+  auth?: boolean;
 }
 
 /**
@@ -33,13 +41,15 @@ interface RequestOptions {
  * Business endpoints are registered per stage — see api-documentation.md §3.
  */
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, headers = {}, signal } = options;
+  const { method = "GET", body, headers = {}, signal, auth = false } = options;
+  const token = auth ? await getJwt() : peekJwt();
 
   const response = await fetch(`${env.NEXT_PUBLIC_API_BASE_URL}${path}`, {
     method,
     credentials: "include",
     headers: {
       ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
