@@ -1,8 +1,6 @@
 import { serverEnv } from "@/lib/env.server";
 import { validateProfileImage } from "@/lib/image";
 
-
-
 /** ImgBB's upload endpoint (POST, multipart form). */
 const IMGBB_UPLOAD_URL = "https://api.imgbb.com/1/upload";
 /** Give up rather than hanging the file picker forever. */

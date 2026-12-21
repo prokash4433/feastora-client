@@ -8,6 +8,9 @@ import type { BusinessProfile } from "./auth";
 /** Menu item food categories (FR-062 — closed set). */
 export type FoodCategory = "Main Course" | "Appetizer" | "Dessert" | "Beverage";
 
+/** Catering serving styles stored on each package document in MongoDB. */
+export type ServingStyle = "Buffet" | "Plated" | "Live Station" | "Box Meal";
+
 /** Admin visibility control (FR-073, OPEN-11). */
 export type PackageVisibility = "visible" | "hidden";
 
@@ -43,6 +46,8 @@ export interface Package {
   /** Explicit because the platform currency is pending (OPEN-03). */
   currency: string;
   minGuestCount: number;
+  servingStyle?: ServingStyle;
+  isAvailable?: boolean;
   menuItems: MenuItem[];
   additionalInfo?: string;
   visibility: PackageVisibility;
@@ -81,13 +86,84 @@ export interface PackageListItem {
   pricePerPerson: number;
   currency: string;
   minGuestCount: number;
+  servingStyle?: ServingStyle;
+  isAvailable?: boolean;
   visibility: PackageVisibility;
   createdAt: string;
 }
 
-/** Filter sidebar payload: category counts + catalogue price bounds (FR-032, FR-034). */
+/** Serving style count aggregated on the backend from MongoDB. */
+export interface ServingStyleFacet {
+  value: ServingStyle;
+  label: string;
+  count: number;
+}
+
+/** Course names stored in the separate `package_menu_items` collection. */
+export type MenuCourse = "Starters" | "Main Course" | "Desserts" | "Beverages";
+
+/** Manager/business block — name and email stay empty until dynamic assignment. */
+export interface PackageManagerInfo {
+  id: string;
+  name: string;
+  email: string;
+  businessName: string;
+  verified: boolean;
+  experienceYears?: number;
+  eventsServed?: number;
+  rating?: number;
+  location?: string;
+  phone?: string;
+}
+
+/** Full detail payload returned by `GET /packages/:id` (FR-040, FR-041). */
+export interface PackageDetail extends PackageListItem {
+  about: string;
+  images: string[];
+  servingStyleDetail?: string;
+  servingDuration?: string;
+  leadTimeDays?: number;
+  staffIncluded?: string;
+  dietaryOptions?: string;
+  setupCleanup?: string;
+  cancellationPolicy?: string;
+  additionalInfo?: string;
+  menuItemCount: number;
+  courseCount: number;
+  manager: PackageManagerInfo;
+}
+
+/** One item from the separate `package_menu_items` MongoDB collection. */
+export interface PackageMenuItem {
+  id: string;
+  packageId: string;
+  name: string;
+  description: string;
+  course: MenuCourse;
+  courseOrder: number;
+  itemOrder: number;
+  image?: string;
+  tags: string[];
+}
+
+export interface CourseCount {
+  name: MenuCourse;
+  count: number;
+}
+
+/** Payload of `GET /packages/:id/menu-items`. */
+export interface PackageMenuItemsResult {
+  items: PackageMenuItem[];
+  courses: CourseCount[];
+  totalItems: number;
+  totalCourses: number;
+}
+
+/** Filter sidebar payload: category counts, serving styles, availability + price bounds (FR-032, FR-034). */
 export interface PackageFacets {
   categories: (CategoryRef & { count: number })[];
+  servingStyles?: ServingStyleFacet[];
   priceRange: { min: number | null; max: number | null };
   total: number;
+  availableCount?: number;
 }

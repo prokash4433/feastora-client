@@ -46,6 +46,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   const response = await fetch(`${env.NEXT_PUBLIC_API_BASE_URL}${path}`, {
     method,
+    cache: method === "GET" ? "no-store" : undefined,
     credentials: "include",
     headers: {
       ...(body ? { "Content-Type": "application/json" } : {}),

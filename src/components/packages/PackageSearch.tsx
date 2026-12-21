@@ -50,13 +50,13 @@ export function PackageSearch({
           placeholder="Search packages by name…"
           aria-label="Search packages by name"
           maxLength={100}
-          className="h-11 w-full rounded-lg border border-white/10 bg-neutral-950/70 pl-10 pr-4 text-sm text-white placeholder:text-neutral-500 outline-none transition-colors focus:border-red-500 focus:ring-1 focus:ring-red-500"
+          className="h-11 w-full rounded-xl border border-white/10 bg-neutral-950/90 pl-10 pr-4 text-sm text-white placeholder:text-neutral-500 outline-none transition-all duration-200 hover:border-red-500/35 focus:border-red-500 focus:ring-2 focus:ring-red-500/25"
         />
       </div>
       <button
         type="submit"
         disabled={busy}
-        className="h-11 shrink-0 rounded-lg bg-red-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:opacity-60"
+        className="h-11 shrink-0 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(220,38,38,0.85)] transition-all duration-200 hover:bg-red-700 hover:shadow-[0_14px_28px_-12px_rgba(220,38,38,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:opacity-60"
       >
         Search
       </button>

@@ -2,18 +2,25 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { X } from "lucide-react";
 import { PackageFilters, type AppliedFilters } from "./PackageFilters";
 import { PackageGrid } from "./PackageGrid";
 import { PackageSearch } from "./PackageSearch";
 import { PackageSort } from "./PackageSort";
 import { Pagination } from "@/components/shared/Pagination";
 import { ErrorState } from "@/components/shared/ErrorState";
-import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { ApiError } from "@/lib/api-client";
+import {
+  hasActivePackageFilters,
+  parsePackageUrlState,
+  serializePackageUrlState,
+  toApiListParams,
+  type PackageUrlState,
+} from "@/lib/package-query";
 import {
   getPackageFacets,
   listPackages,
-  type PackageSort as SortMode,
+  type PackageListResult,
 } from "@/services/package.service";
 import type { PackageFacets, PackageListItem } from "@/types/package";
 import type { PaginationMeta } from "@/types/api";
@@ -21,138 +28,82 @@ import type { PaginationMeta } from "@/types/api";
 /**
  * Interactive body of the All Catering Packages page (FR-030–FR-034).
  *
- * Every control (search, category, price range, sort, page) serialises
- * into the URL query string, and the URL drives a single backend query
- * (CH-1) — refresh, back/forward and shared links all reproduce the same
- * view. Facets (category counts, price bounds) load once alongside.
+ * Initial catalogue items and facets are fetched on the server from MongoDB
+ * via the Express API and handed in as props — zero static data and zero
+ * blank flash on first load. Every subsequent control change serialises into
+ * the URL query string and issues a single backend query (CH-1).
  */
-
-interface UrlState {
-  q: string;
-  categories: string[];
-  minPrice?: number;
-  maxPrice?: number;
-  sort: SortMode;
-  page: number;
-}
-
-const SORTS: SortMode[] = ["newest", "price_asc", "price_desc"];
-
-function readUrl(params: URLSearchParams): UrlState {
-  const rawSort = params.get("sort");
-  const rawMin = params.get("minPrice");
-  const rawMax = params.get("maxPrice");
-  const rawPage = params.get("page");
-  const min =
-    rawMin !== null && Number.isFinite(Number(rawMin)) && rawMin !== ""
-      ? Number(rawMin)
-      : undefined;
-  const max =
-    rawMax !== null && Number.isFinite(Number(rawMax)) && rawMax !== ""
-      ? Number(rawMax)
-      : undefined;
-  const page =
-    rawPage !== null && Number.isFinite(Number(rawPage))
-      ? Math.max(1, Math.floor(Number(rawPage)))
-      : 1;
-
-  return {
-    q: params.get("q") ?? "",
-    categories: (params.get("category") ?? "")
-      .split(",")
-      .map((slug) => slug.trim())
-      .filter(Boolean),
-    ...(min !== undefined ? { minPrice: min } : {}),
-    ...(max !== undefined ? { maxPrice: max } : {}),
-    sort: SORTS.includes(rawSort as SortMode) ? (rawSort as SortMode) : "newest",
-    page,
-  };
-}
-
-function writeUrl(state: UrlState): string {
-  const params = new URLSearchParams();
-  if (state.q) params.set("q", state.q);
-  if (state.categories.length) params.set("category", state.categories.join(","));
-  if (state.minPrice !== undefined) params.set("minPrice", String(state.minPrice));
-  if (state.maxPrice !== undefined) params.set("maxPrice", String(state.maxPrice));
-  if (state.sort !== "newest") params.set("sort", state.sort);
-  if (state.page > 1) params.set("page", String(state.page));
-  const qs = params.toString();
-  return qs ? `?${qs}` : "";
-}
-
-function hasActiveFilters(state: UrlState): boolean {
-  return (
-    state.q !== "" ||
-    state.categories.length > 0 ||
-    state.minPrice !== undefined ||
-    state.maxPrice !== undefined ||
-    state.sort !== "newest"
-  );
-}
-
-export function PackagesBrowser() {
+export function PackagesBrowser({
+  initialQueryKey,
+  initialData,
+  initialError,
+  initialFacets,
+}: {
+  initialQueryKey: string;
+  initialData: PackageListResult | null;
+  initialError: string | null;
+  initialFacets: PackageFacets | null;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const [facets, setFacets] = useState<PackageFacets | null>(null);
-  /** Result of the latest completed query, tagged with the key it answers. */
+  const [facets, setFacets] = useState<PackageFacets | null>(initialFacets);
   const [result, setResult] = useState<{
     key: string;
     items: PackageListItem[];
     meta: PaginationMeta | null;
     error: string | null;
-  } | null>(null);
+  }>(() => ({
+    key: `${initialQueryKey}#0`,
+    items: initialData?.items ?? [],
+    meta: initialData?.meta ?? null,
+    error: initialError,
+  }));
   const [attempt, setAttempt] = useState(0);
 
-  // Memoised on the serialised query so the URL (not object identity)
-  // drives every downstream computation.
   const queryString = searchParams.toString();
-  const state = useMemo(() => readUrl(new URLSearchParams(queryString)), [queryString]);
-  /** Serialised URL part (what the backend query answers) + a retry nonce. */
-  const urlKey = useMemo(() => writeUrl(state), [state]);
+  const state = useMemo(
+    () => parsePackageUrlState(new URLSearchParams(queryString)),
+    [queryString],
+  );
+  const urlKey = useMemo(() => serializePackageUrlState(state), [state]);
   const queryKey = `${urlKey}#${attempt}`;
   const requestSeq = useRef(0);
+  // Skip refetching the exact payload already delivered by the server render.
+  const hydratedKeyRef = useRef<string | null>(`${initialQueryKey}#0`);
 
   const navigate = useCallback(
-    (next: UrlState) => {
-      router.replace(`${pathname}${writeUrl(next)}`, { scroll: false });
+    (next: PackageUrlState) => {
+      router.replace(`${pathname}${serializePackageUrlState(next)}`, { scroll: false });
     },
     [router, pathname],
   );
 
-  // Facets (category counts + catalogue price bounds) load once.
+  // If the initial SSR facets request failed, fetch facets on the client (and on retry).
   useEffect(() => {
+    if (facets && attempt === 0) return;
     const controller = new AbortController();
     getPackageFacets(controller.signal)
       .then(setFacets)
       .catch(() => {
-        /* sidebar degrades to counts-less; the grid still works */
+        /* sidebar degrades cleanly; main error state reports API downtime */
       });
     return () => controller.abort();
-  }, []);
+  }, [facets, attempt]);
 
-  // One backend query per URL state (CH-1). `loading` and `error` are
-  // derived below from `result.key` vs the current `queryKey` — no
-  // synchronous setState inside this effect.
+  // One backend query per URL state (CH-1). Skips the initial key already hydrated via SSR.
   useEffect(() => {
+    if (hydratedKeyRef.current === queryKey) {
+      hydratedKeyRef.current = null;
+      return;
+    }
+
     const seq = ++requestSeq.current;
     const controller = new AbortController();
-    const params = readUrl(new URLSearchParams(urlKey));
+    const params = parsePackageUrlState(new URLSearchParams(urlKey));
 
-    listPackages(
-      {
-        ...(params.q ? { q: params.q } : {}),
-        ...(params.categories.length ? { categories: params.categories } : {}),
-        ...(params.minPrice !== undefined ? { minPrice: params.minPrice } : {}),
-        ...(params.maxPrice !== undefined ? { maxPrice: params.maxPrice } : {}),
-        sort: params.sort,
-        page: params.page,
-        limit: DEFAULT_PAGE_SIZE,
-      },
-      controller.signal,
-    )
+    listPackages(toApiListParams(params), controller.signal)
       .then((page) => {
         if (seq !== requestSeq.current || controller.signal.aborted) return;
         setResult({ key: queryKey, items: page.items, meta: page.meta, error: null });
@@ -172,17 +123,17 @@ export function PackagesBrowser() {
     return () => controller.abort();
   }, [urlKey, queryKey]);
 
-  /** The held result answers the current query only when the keys match. */
-  const loading = result?.key !== queryKey;
-  const error = loading ? null : (result?.error ?? null);
-  const items = loading ? [] : (result?.items ?? []);
-  const meta = loading ? null : (result?.meta ?? null);
+  const loading = result.key !== queryKey;
+  const error = loading ? null : result.error;
+  const items = loading ? [] : result.items;
+  const meta = loading ? null : result.meta;
 
-  /** Filter/sort/search changes restart at page 1 (CH-1). */
   const applyFilters = (filters: AppliedFilters) => {
     navigate({
       ...state,
       categories: filters.categories,
+      servingStyles: filters.servingStyles,
+      availableOnly: filters.availableOnly,
       minPrice: filters.minPrice,
       maxPrice: filters.maxPrice,
       page: 1,
@@ -190,34 +141,45 @@ export function PackagesBrowser() {
   };
 
   const clearFilters = () => {
-    navigate({ q: "", categories: [], sort: "newest", page: 1 });
+    navigate({
+      q: "",
+      categories: [],
+      servingStyles: [],
+      availableOnly: false,
+      sort: "newest",
+      page: 1,
+    });
   };
 
   const appliedFilters: AppliedFilters = {
     categories: state.categories,
+    servingStyles: state.servingStyles,
+    availableOnly: state.availableOnly,
     ...(state.minPrice !== undefined ? { minPrice: state.minPrice } : {}),
     ...(state.maxPrice !== undefined ? { maxPrice: state.maxPrice } : {}),
   };
 
+  const categoryNameBySlug = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const category of facets?.categories ?? []) {
+      map.set(category.slug, category.name);
+    }
+    return map;
+  }, [facets]);
+
   const showingFrom = meta && meta.total > 0 ? (meta.page - 1) * meta.limit + 1 : 0;
   const showingTo = meta ? Math.min(meta.page * meta.limit, meta.total) : 0;
 
-  return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      {/* Page heading */}
-      <header className="text-center">
-        <p className="text-xs font-medium uppercase tracking-[0.35em] text-red-500">
-          Catering Services
-        </p>
-        <h1 className="mt-3 font-heading text-4xl font-semibold text-white sm:text-5xl">
-          All Catering Packages
-        </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-neutral-400 sm:text-base">
-          Explore every published package — search by name, filter by category and price,
-          and open any package for the full menu.
-        </p>
-      </header>
+  const hasChips =
+    state.q !== "" ||
+    state.categories.length > 0 ||
+    state.servingStyles.length > 0 ||
+    state.availableOnly ||
+    state.minPrice !== undefined ||
+    state.maxPrice !== undefined;
 
+  return (
+    <>
       {/* Toolbar: search + sort */}
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex-1">
@@ -233,26 +195,106 @@ export function PackagesBrowser() {
         />
       </div>
 
-      {/* Result count (FR-034) */}
-      <p aria-live="polite" className="mt-5 text-sm text-neutral-400">
-        {loading ? (
-          "Loading packages…"
-        ) : meta && meta.total > 0 ? (
-          <>
-            Showing{" "}
-            <span className="font-semibold text-white">
-              {showingFrom}–{showingTo}
-            </span>{" "}
-            of <span className="font-semibold text-white">{meta.total}</span>{" "}
-            {meta.total === 1 ? "package" : "packages"}
-          </>
-        ) : (
-          "0 packages"
+      {/* Result count + active filter pills */}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <p aria-live="polite" className="text-sm text-neutral-400">
+          {loading ? (
+            "Loading packages…"
+          ) : meta && meta.total > 0 ? (
+            <>
+              Showing{" "}
+              <span className="font-semibold text-white">
+                {showingFrom}–{showingTo}
+              </span>{" "}
+              of <span className="font-semibold text-white">{meta.total}</span>{" "}
+              {meta.total === 1 ? "package" : "packages"}
+            </>
+          ) : error ? (
+            "Unable to load packages"
+          ) : (
+            "0 packages"
+          )}
+        </p>
+
+        {hasChips && (
+          <div className="flex flex-wrap items-center gap-2">
+            {state.q && (
+              <button
+                type="button"
+                onClick={() => navigate({ ...state, q: "", page: 1 })}
+                className="inline-flex items-center gap-1.5 rounded-full border border-red-500/40 bg-red-600/15 px-3 py-1 text-xs font-medium text-red-200 transition-colors hover:bg-red-600/25 hover:text-white"
+              >
+                &ldquo;{state.q}&rdquo;
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+            {state.availableOnly && (
+              <button
+                type="button"
+                onClick={() => navigate({ ...state, availableOnly: false, page: 1 })}
+                className="inline-flex items-center gap-1.5 rounded-full border border-red-500/40 bg-red-600/15 px-3 py-1 text-xs font-medium text-red-200 transition-colors hover:bg-red-600/25 hover:text-white"
+              >
+                Available Only
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+            {state.categories.map((slug) => (
+              <button
+                key={slug}
+                type="button"
+                onClick={() =>
+                  navigate({
+                    ...state,
+                    categories: state.categories.filter((entry) => entry !== slug),
+                    page: 1,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 rounded-full border border-red-500/40 bg-red-600/15 px-3 py-1 text-xs font-medium text-red-200 transition-colors hover:bg-red-600/25 hover:text-white"
+              >
+                {categoryNameBySlug.get(slug) ?? slug}
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            ))}
+            {state.servingStyles.map((style) => (
+              <button
+                key={style}
+                type="button"
+                onClick={() =>
+                  navigate({
+                    ...state,
+                    servingStyles: state.servingStyles.filter((entry) => entry !== style),
+                    page: 1,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 rounded-full border border-red-500/40 bg-red-600/15 px-3 py-1 text-xs font-medium text-red-200 transition-colors hover:bg-red-600/25 hover:text-white"
+              >
+                {style}
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            ))}
+            {(state.minPrice !== undefined || state.maxPrice !== undefined) && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigate({
+                    ...state,
+                    minPrice: undefined,
+                    maxPrice: undefined,
+                    page: 1,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 rounded-full border border-red-500/40 bg-red-600/15 px-3 py-1 text-xs font-medium text-red-200 transition-colors hover:bg-red-600/25 hover:text-white"
+              >
+                ৳{state.minPrice ?? 0}–{state.maxPrice ?? "∞"}
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         )}
-      </p>
+      </div>
 
       <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
-        <div className="w-full lg:w-72">
+        <div className="w-full lg:w-72 xl:w-80">
           <PackageFilters
             facets={facets}
             applied={appliedFilters}
@@ -272,7 +314,7 @@ export function PackagesBrowser() {
               <PackageGrid
                 items={items}
                 loading={loading}
-                hasFilters={hasActiveFilters(state)}
+                hasFilters={hasActivePackageFilters(state)}
                 onClearFilters={clearFilters}
               />
               {meta && !loading && (
@@ -286,6 +328,6 @@ export function PackagesBrowser() {
           )}
         </div>
       </div>
-    </div>
+    </>
   );
 }

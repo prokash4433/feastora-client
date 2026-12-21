@@ -12,19 +12,19 @@ import type { PackageListItem } from "@/types/package";
 
 function CardSkeleton() {
   return (
-    <div className="animate-pulse overflow-hidden rounded-xl border border-white/10 bg-neutral-950/70">
+    <div className="animate-pulse overflow-hidden rounded-2xl border border-white/10 bg-neutral-950/80">
       <div className="aspect-[4/3] bg-neutral-900" />
-      <div className="space-y-3 p-4">
+      <div className="space-y-3 p-5">
         <div className="h-5 w-3/4 rounded bg-neutral-800" />
         <div className="space-y-2">
           <div className="h-3 w-full rounded bg-neutral-900" />
           <div className="h-3 w-5/6 rounded bg-neutral-900" />
         </div>
-        <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center justify-between pt-2">
           <div className="h-6 w-24 rounded bg-neutral-800" />
           <div className="h-6 w-16 rounded-full bg-neutral-900" />
         </div>
-        <div className="h-9 w-full rounded-lg bg-neutral-900" />
+        <div className="h-10 w-full rounded-xl bg-neutral-900" />
       </div>
     </div>
   );
@@ -46,7 +46,7 @@ export function PackageGrid({
     return (
       <div
         aria-hidden="true"
-        className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+        className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
       >
         {Array.from({ length: 6 }, (_, index) => (
           <CardSkeleton key={index} />
@@ -69,7 +69,7 @@ export function PackageGrid({
             <button
               type="button"
               onClick={onClearFilters}
-              className="mt-1 rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700"
+              className="mt-1 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700"
             >
               Clear filters
             </button>
@@ -80,7 +80,7 @@ export function PackageGrid({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((pkg) => (
         <PackageCard key={pkg.id} pkg={pkg} />
       ))}

@@ -1,16 +1,51 @@
+import { api } from "@/lib/api-client";
+
+export interface CreateBookingPayload {
+  packageId: string;
+  eventDate: string;
+  guestCount: number;
+  eventLocation?: string;
+  eventType?: string;
+  specialInstructions?: string;
+}
+
+export interface BookingCreatedRecord {
+  id: string;
+  bookingRef: string;
+  customerId: string;
+  customerName: string;
+  customerEmail: string;
+  packageId: string;
+  packageSnapshot: {
+    name: string;
+    pricePerPerson: number;
+    currency: string;
+    image?: string;
+    categoryName?: string;
+    minGuestCount: number;
+  };
+  eventDate: string;
+  eventLocation: string;
+  eventType?: string;
+  guestCount: number;
+  specialInstructions?: string;
+  totalAmount: number;
+  currency: string;
+  bookingStatus: "Pending";
+  paymentStatus: "Unpaid";
+  createdAt: string;
+}
+
 /**
- * Booking endpoints — feastora-docs/api-documentation.md §3.4.
- *
- * Planned exports (Stage 3–4, FR-040, FR-052–FR-054, FR-064–FR-066, FR-075):
- *   createBooking()      POST   /bookings                    customer (total computed server-side)
- *   myBookings()         GET    /bookings/me                 customer
- *   getBooking()         GET    /bookings/:id                owner / owning manager / admin
- *   cancelBooking()      PATCH  /bookings/:id/cancel         customer (Pending only)
- *   managerBookings()    GET    /bookings/manager            manager (requests)
- *   decideBooking()      PATCH  /bookings/:id/decision       manager (accept/reject)
- *   updateEventStatus()  PATCH  /bookings/:id/event-status   manager (workflow)
- *   adminBookings()      GET    /bookings                    admin (filters)
- *
- * Skeleton only — no endpoint is wired yet.
+ * Submit a booking request (no payment processing). The Express API computes
+ * `totalAmount` from the live MongoDB package document.
  */
-export {};
+export function createBooking(
+  payload: CreateBookingPayload,
+): Promise<BookingCreatedRecord> {
+  return api.post<BookingCreatedRecord>("/bookings", payload, { auth: true });
+}
+
+export function myBookings(signal?: AbortSignal): Promise<BookingCreatedRecord[]> {
+  return api.get<BookingCreatedRecord[]>("/bookings/me", { auth: true, signal });
+}
