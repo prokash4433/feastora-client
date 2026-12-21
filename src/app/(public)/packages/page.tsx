@@ -1,29 +1,28 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { PackagesBrowser } from "@/components/packages/PackagesBrowser";
 
 export const metadata: Metadata = {
   title: "All Catering Packages",
+  description:
+    "Browse every published catering package — search by name, filter by category and price, sort by price and view full menus.",
 };
 
 /**
- * All Catering Packages — placeholder page (skeleton only).
+ * All Catering Packages (FR-030–FR-034, CH-1).
  *
- * Responsive grid of catering packages with backend-driven search, category and price filters, price sorting, total count, pagination and clear-filters.
- *
- * Requirements: FR-030, FR-031, FR-032, FR-033, FR-034, CH-1
- * Planned in: Stage 3 (see feastora-docs/development-roadmap.md).
+ * The server shell owns the metadata; `PackagesBrowser` drives the grid
+ * entirely from URL query params so every view is linkable and
+ * back/forward friendly. It is wrapped in `Suspense` because
+ * `useSearchParams` must stay out of the prerendered static shell
+ * (next/dist/docs/messages/blocking-prerender-client-hook.md).
  */
 export default function AllCateringPackagesPage() {
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-16">
-      <p className="text-xs font-medium uppercase tracking-[0.35em] text-muted-foreground">
-        Stage 3 · Planned
-      </p>
-      <h1 className="mt-3 text-4xl font-medium text-foreground">All Catering Packages</h1>
-      <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-        Responsive grid of catering packages with backend-driven search, category and
-        price filters, price sorting, total count, pagination and clear-filters. This
-        placeholder is replaced by the real implementation in Stage 3.
-      </p>
+    <main className="flex-1 bg-black">
+      <Suspense fallback={<div className="min-h-[60vh]" aria-hidden="true" />}>
+        <PackagesBrowser />
+      </Suspense>
     </main>
   );
 }

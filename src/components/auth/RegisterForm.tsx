@@ -19,12 +19,9 @@ import { GoogleButton } from "@/components/auth/GoogleButton";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { AUTH_ROUTES } from "@/lib/constants";
 import { PASSWORD_MIN_LENGTH, registerSchema } from "@/lib/validation";
-import {
-  PROFILE_IMAGE_MAX_BYTES,
-  resizeProfileImage,
-  validateProfileImage,
-} from "@/lib/image";
+import { PROFILE_IMAGE_MAX_BYTES, validateProfileImage } from "@/lib/image";
 import { AuthError, signUp, signInWithGoogle } from "@/services/auth.service";
+import { ImageUploadError, uploadProfileImage } from "@/services/upload.service";
 
 /**
  * Registration form (FR-011–FR-013): name, email, password + confirmation,
@@ -140,10 +137,17 @@ export function RegisterForm() {
     try {
       let image: string | undefined;
       if (imageFile) {
+        // Host the picture on ImgBB first (FormData → /api/upload); the
+        // public URL it returns is stored on the new user record as their
+        // profile picture (FR-011, OPEN-07).
         try {
-          image = await resizeProfileImage(imageFile);
-        } catch {
-          setFormError("That image couldn’t be processed. Please choose another one.");
+          image = await uploadProfileImage(imageFile);
+        } catch (error) {
+          setFormError(
+            error instanceof ImageUploadError
+              ? error.message
+              : "That picture couldn’t be uploaded. Remove it or try another one.",
+          );
           setPending(false);
           return;
         }
@@ -238,7 +242,7 @@ export function RegisterForm() {
           error={fieldErrors.confirmPassword}
         />
 
-        {/* Optional profile picture — validated and downscaled in-browser */}
+        {/* Optional picture — validated in-browser, hosted on ImgBB on submit */}
         <div>
           <span className="block text-xs font-semibold tracking-wider text-neutral-400 uppercase">
             Profile Picture{" "}

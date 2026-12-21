@@ -1,11 +1,23 @@
+import { Loader2 } from "lucide-react";
+
 /**
- * Spinner or skeleton loader used while data or authentication is loading.
- *
- * Requirements: FR-100
- * Planned in: Stage 2 (see feastora-docs/development-roadmap.md).
- *
- * Skeleton only — returns nothing until the feature stage lands.
+ * Spinner loader used while data is in flight (FR-100 — loading states).
+ * Announced politely to screen readers via `role="status"`.
  */
-export function Loader() {
-  return null;
+export function Loader({
+  label = "Loading…",
+  className = "",
+}: {
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      role="status"
+      className={`flex flex-col items-center justify-center gap-3 py-16 ${className}`}
+    >
+      <Loader2 className="h-7 w-7 animate-spin text-red-500" aria-hidden="true" />
+      <p className="text-sm text-neutral-400">{label}</p>
+    </div>
+  );
 }

@@ -25,5 +25,6 @@ export const DASHBOARD_ROUTES = {
   admin: "/dashboard/admin",
 } as const;
 
-/** Default page size for paginated lists (FR-034). */
-export const DEFAULT_PAGE_SIZE = 12;
+/** Default page size for paginated lists (FR-034) — the 3×3 grid of the
+ * reference design ("Showing 10–18 of 30 packages" = 9 per page). */
+export const DEFAULT_PAGE_SIZE = 9;

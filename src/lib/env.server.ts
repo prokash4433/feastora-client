@@ -1,11 +1,13 @@
 import { z } from "zod";
 
 /**
- * Server-only environment for Better Auth (FR-010, AD-007).
+ * Server-only environment for Better Auth (FR-010, AD-007) and the ImgBB
+ * picture-upload proxy (FR-011, OPEN-07).
  *
  * Better Auth runs inside this Next.js app (`/api/auth/[...all]`), so the
- * session secret and the MongoDB URI live here — server-side only, never with
- * a `NEXT_PUBLIC_` prefix, never in the browser bundle. Google OAuth stays
+ * session secret, the MongoDB URI and the ImgBB API key live here —
+ * server-side only, never with a `NEXT_PUBLIC_` prefix, never in the browser
+ * bundle. Google OAuth stays
  * optional: while the credentials are absent the provider is simply not
  * registered and the UI shows a graceful "not configured" state (OPEN-15).
  *
@@ -27,6 +29,7 @@ const serverEnvSchema = z
     ),
     GOOGLE_CLIENT_ID: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     GOOGLE_CLIENT_SECRET: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+    IMGBB_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   })
   .superRefine((value, ctx) => {
     if (Boolean(value.GOOGLE_CLIENT_ID) !== Boolean(value.GOOGLE_CLIENT_SECRET)) {
@@ -51,6 +54,7 @@ const parsed = serverEnvSchema.safeParse({
   MONGODB_URI: process.env.MONGODB_URI,
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+  IMGBB_API_KEY: process.env.IMGBB_API_KEY,
 });
 
 if (!parsed.success) {
@@ -78,4 +82,6 @@ export const serverEnv = Object.freeze({
     clientId: parsed.data.GOOGLE_CLIENT_ID,
     clientSecret: parsed.data.GOOGLE_CLIENT_SECRET,
   }),
+  /** ImgBB API key for profile-picture uploads (undefined → uploads disabled). */
+  imgbbApiKey: parsed.data.IMGBB_API_KEY,
 });

@@ -58,3 +58,36 @@ export interface PackageWithManager extends Package {
     business?: BusinessProfile;
   };
 }
+
+/** Category reference embedded on public list rows (FR-030 card tag). */
+export interface CategoryRef {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+/**
+ * One row of the All Packages grid (FR-030) — leaner than `Package`:
+ * menu items are only needed on the detail route (FR-040).
+ */
+export interface PackageListItem {
+  id: string;
+  managerId: string;
+  categoryId: string;
+  category: CategoryRef;
+  name: string;
+  description: string;
+  image?: string;
+  pricePerPerson: number;
+  currency: string;
+  minGuestCount: number;
+  visibility: PackageVisibility;
+  createdAt: string;
+}
+
+/** Filter sidebar payload: category counts + catalogue price bounds (FR-032, FR-034). */
+export interface PackageFacets {
+  categories: (CategoryRef & { count: number })[];
+  priceRange: { min: number | null; max: number | null };
+  total: number;
+}

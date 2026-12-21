@@ -246,8 +246,9 @@ export function Navbar() {
               >
                 <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 border-red-500 bg-red-600/20 text-sm font-semibold text-white">
                   {user.image ? (
-                    // Avatar URLs come from OAuth providers; revisit with
-                    // next/image when auth lands (Stage 2, FR-010).
+                    // Avatar URLs come from the ImgBB upload API and are
+                    // stored on the user record; revisit with next/image
+                    // if an image loader lands (Stage 2, FR-010).
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={user.image} alt="" className="h-full w-full object-cover" />
                   ) : (
@@ -268,11 +269,25 @@ export function Navbar() {
                   role="menu"
                   className="absolute right-0 top-full mt-3 w-60 overflow-hidden rounded-lg border border-red-500/30 bg-black shadow-2xl shadow-black/60"
                 >
-                  <div className="border-b border-white/10 px-4 py-3">
-                    <p className="truncate text-sm font-semibold text-white">
-                      {user.name}
-                    </p>
-                    <p className="truncate text-xs text-red-400">{user.email}</p>
+                  <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-red-500 bg-red-600/20 text-xs font-semibold text-white">
+                      {user.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={user.image}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        initials
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-white">
+                        {user.name}
+                      </p>
+                      <p className="truncate text-xs text-red-400">{user.email}</p>
+                    </div>
                   </div>
                   <Link
                     href={DASHBOARD_ROUTES[user.role]}
@@ -331,6 +346,27 @@ export function Navbar() {
             <div className="mt-3 flex flex-col gap-2 border-t border-white/10 pt-4">
               {isAuthenticated && user ? (
                 <>
+                  {/* Signed-in identity — renders the ImgBB avatar everywhere */}
+                  <div className="flex items-center gap-3 pb-1">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-red-500 bg-red-600/20 text-xs font-semibold text-white">
+                      {user.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={user.image}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        initials
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-white">
+                        {user.name}
+                      </p>
+                      <p className="truncate text-xs text-red-400">{user.email}</p>
+                    </div>
+                  </div>
                   <Link
                     href={DASHBOARD_ROUTES[user.role]}
                     onClick={closeMobile}
