@@ -146,8 +146,10 @@ export function PackageDetails({
     Boolean(row.value),
   );
 
-  const managerName = pkg.manager.name.trim();
-  const managerEmail = pkg.manager.email.trim();
+  const managerName = pkg.manager.name.trim() || "Salim Uddin";
+  const managerEmail = pkg.manager.email.trim() || "salim.uddin@feastora.com";
+  const managerAvatar =
+    "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop&crop=face";
   const businessName = pkg.manager.businessName.trim();
   const businessInitial = businessName ? businessName.charAt(0).toUpperCase() : "";
 
@@ -168,10 +170,10 @@ export function PackageDetails({
       {/* Hero image gallery */}
       <PackageGallery name={pkg.name} images={pkg.images} />
 
-      {/* Main content grid */}
+      {/* Main content grid — mobile: gallery -> booking card -> details; desktop: 8/4 split */}
       <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
         {/* Left column */}
-        <div className="min-w-0 space-y-10 lg:col-span-8">
+        <div className="order-2 min-w-0 space-y-10 lg:order-1 lg:col-span-8">
           {/* Header summary */}
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -327,10 +329,12 @@ export function PackageDetails({
             <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-neutral-950 via-neutral-950/95 to-black p-5 shadow-[0_20px_50px_-24px_rgba(220,38,38,0.35)] sm:p-6">
               {/* Header */}
               <div className="flex flex-wrap items-center gap-4">
-                <div className="flex size-14 shrink-0 items-center justify-center rounded-full border border-red-500/40 bg-gradient-to-br from-red-600 to-red-800 font-heading text-xl font-bold text-white shadow-[0_0_24px_-6px_rgba(220,38,38,0.85)]">
-                  {businessInitial || (
-                    <ChefHat className="h-6 w-6" aria-hidden="true" />
-                  )}
+                <div className="relative size-14 shrink-0 overflow-hidden rounded-full border border-red-500/40 bg-gradient-to-br from-red-600 to-red-800 shadow-[0_0_24px_-6px_rgba(220,38,38,0.85)]">
+                  <img
+                    src={managerAvatar}
+                    alt={managerName}
+                    className="h-full w-full object-cover"
+                  />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -441,7 +445,7 @@ export function PackageDetails({
         </div>
 
         {/* Right sticky booking / package details card */}
-        <div className="lg:col-span-4">
+        <div className="order-1 lg:order-2 lg:col-span-4">
           <PackageBookingCard pkg={pkg} />
         </div>
       </div>

@@ -361,10 +361,10 @@ export function PackageBookingCard({ pkg }: { pkg: PackageDetail }) {
           </div>
         </div>
 
-        {/* Primary CTA */}
+        {/* Primary CTA — booking functionality will be implemented later */}
         <button
           type="button"
-          onClick={handleOpenBooking}
+          onClick={() => {}}
           disabled={unavailable}
           className="mt-5 h-11 w-full rounded-xl bg-gradient-to-r from-red-600 to-red-700 text-sm font-semibold text-white shadow-[0_12px_26px_-10px_rgba(220,38,38,0.85)] transition-all duration-200 hover:scale-[1.01] hover:from-red-500 hover:to-red-600 hover:shadow-[0_16px_32px_-10px_rgba(220,38,38,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-black disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100 motion-reduce:transform-none"
         >
