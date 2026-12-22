@@ -66,9 +66,6 @@ export function Sidebar() {
     return () => window.removeEventListener("feastora:toggle-sidebar", handleToggle);
   }, []);
 
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
 
   const role = user?.role ?? (pathname.startsWith("/dashboard/manager") ? "manager" : pathname.startsWith("/dashboard/admin") ? "admin" : "customer");
   const navItems =
@@ -124,6 +121,7 @@ export function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => setMobileOpen(false)}
                 className={cn(
                   "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-200",
                   active
