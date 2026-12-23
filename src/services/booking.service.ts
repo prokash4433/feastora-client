@@ -49,3 +49,29 @@ export function createBooking(
 export function myBookings(signal?: AbortSignal): Promise<BookingCreatedRecord[]> {
   return api.get<BookingCreatedRecord[]>("/bookings/me", { auth: true, signal });
 }
+
+export function managerBookings(signal?: AbortSignal): Promise<BookingCreatedRecord[]> {
+  return api.get<BookingCreatedRecord[]>("/bookings/manager", { auth: true, signal });
+}
+
+export function decideBooking(
+  id: string,
+  decision: "Confirmed" | "Rejected",
+): Promise<BookingCreatedRecord> {
+  return api.patch<BookingCreatedRecord>(
+    `/bookings/${id}/decision`,
+    { decision },
+    { auth: true },
+  );
+}
+
+export function updateEventStatus(
+  id: string,
+  status: "Confirmed" | "Preparation" | "In Progress" | "Completed",
+): Promise<BookingCreatedRecord> {
+  return api.patch<BookingCreatedRecord>(
+    `/bookings/${id}/event-status`,
+    { status },
+    { auth: true },
+  );
+}
