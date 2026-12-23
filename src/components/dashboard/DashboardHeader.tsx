@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, Menu } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { getProfile } from "@/services/user.service";
 
 function getPageTitle(pathname: string): string {
   if (pathname === "/dashboard/customer") return "Dashboard Overview";
@@ -20,9 +21,36 @@ export function DashboardHeader() {
   const pathname = usePathname();
   const { user } = useAuth();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [profileName, setProfileName] = useState<string | null>(null);
+  const [profileImage, setProfileImage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getProfile(controller.signal)
+      .then((p) => {
+        if (p.name) setProfileName(p.name);
+        if (p.image) setProfileImage(p.image);
+      })
+      .catch(() => {
+        /* fallback to session */
+      });
+
+    const handleUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<{ name?: string; image?: string | null }>).detail;
+      if (detail?.name) setProfileName(detail.name);
+      if (detail?.image !== undefined) setProfileImage(detail.image);
+    };
+    window.addEventListener("feastora:profile-updated", handleUpdated);
+
+    return () => {
+      controller.abort();
+      window.removeEventListener("feastora:profile-updated", handleUpdated);
+    };
+  }, []);
 
   const title = getPageTitle(pathname);
-  const displayName = user?.name || "Customer";
+  const displayName = profileName || user?.name || "Customer";
+  const displayImage = profileImage ?? user?.image ?? null;
   const displayEmail = user?.email || "";
   const initial = displayName.charAt(0).toUpperCase();
 
@@ -82,9 +110,9 @@ export function DashboardHeader() {
             href="/dashboard/customer/profile"
             className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-1.5 transition-colors hover:border-red-500/40"
           >
-            {user?.image ? (
+            {displayImage ? (
               <img
-                src={user.image}
+                src={displayImage}
                 alt={displayName}
                 className="size-7 rounded-full object-cover"
               />

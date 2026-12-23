@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Loader2, Save, Upload, User } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { uploadProfileImage } from "@/services/upload.service";
+import { getProfile, updateProfile } from "@/services/user.service";
 
 export default function CustomerProfilePage() {
+  const router = useRouter();
   const { user } = useAuth();
   const [name, setName] = useState(user?.name ?? "");
   const [phone, setPhone] = useState("");
@@ -14,6 +17,22 @@ export default function CustomerProfilePage() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getProfile(controller.signal)
+      .then((profile) => {
+        if (profile.name) setName(profile.name);
+        if (profile.image) setImageUrl(profile.image);
+        if (profile.phone) setPhone(profile.phone);
+        if (profile.address) setAddress(profile.address);
+      })
+      .catch(() => {
+        /* keep session defaults */
+      });
+    return () => controller.abort();
+  }, []);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -25,19 +44,57 @@ export default function CustomerProfilePage() {
       setImageUrl(url);
       setStatusMsg("Profile image uploaded. Save changes to persist to your account.");
     } catch (err: unknown) {
-      setUploadError(
-        err instanceof Error ? err.message : "Could not upload profile image.",
-      );
+      // Fallback to Data URL if ImgBB key is not configured on the server
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
+          setImageUrl(reader.result);
+          setStatusMsg("Profile image ready. Click Save Changes to persist.");
+        } else {
+          setUploadError(
+            err instanceof Error ? err.message : "Could not upload profile image.",
+          );
+        }
+      };
+      reader.onerror = () => {
+        setUploadError(
+          err instanceof Error ? err.message : "Could not upload profile image.",
+        );
+      };
+      reader.readAsDataURL(file);
     } finally {
       setUploading(false);
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStatusMsg(
-      "Profile update endpoint (PATCH /users/me) is not yet enabled on the server.",
-    );
+    setSaving(true);
+    setStatusMsg(null);
+    setUploadError(null);
+    try {
+      const updated = await updateProfile({
+        name: name.trim() || undefined,
+        image: imageUrl || undefined,
+        phone: phone.trim() || undefined,
+        address: address.trim() || undefined,
+      });
+      if (updated.name) setName(updated.name);
+      if (updated.image) setImageUrl(updated.image);
+      window.dispatchEvent(
+        new CustomEvent("feastora:profile-updated", {
+          detail: { name: updated.name, image: updated.image },
+        }),
+      );
+      setStatusMsg("Profile updated successfully.");
+      router.refresh();
+    } catch (err: unknown) {
+      setUploadError(
+        err instanceof Error ? err.message : "Could not update profile.",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -70,7 +127,7 @@ export default function CustomerProfilePage() {
             )}
             <div>
               <p className="font-heading text-lg font-semibold text-white">
-                {user?.name || "Customer"}
+                {name || user?.name || "Customer"}
               </p>
               <p className="text-xs text-neutral-400">{user?.email || ""}</p>
             </div>
@@ -141,17 +198,18 @@ export default function CustomerProfilePage() {
         </div>
 
         {statusMsg && (
-          <p className="rounded-xl border border-amber-500/30 bg-amber-950/20 px-4 py-2.5 text-xs text-amber-200">
+          <p className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-4 py-2.5 text-xs text-emerald-300">
             {statusMsg}
           </p>
         )}
 
         <button
           type="submit"
-          className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-red-500"
+          disabled={saving || uploading}
+          className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-red-500 disabled:opacity-50"
         >
           <Save className="h-4 w-4" />
-          Save Changes
+          {saving ? "Saving..." : "Save Changes"}
         </button>
       </form>
     </div>
