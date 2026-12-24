@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bell, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { DASHBOARD_ROUTES } from "@/lib/constants";
 import { getProfile } from "@/services/user.service";
 
 function getPageTitle(pathname: string): string {
@@ -20,7 +21,6 @@ function getPageTitle(pathname: string): string {
 export function DashboardHeader() {
   const pathname = usePathname();
   const { user } = useAuth();
-  const [notifOpen, setNotifOpen] = useState(false);
   const [profileName, setProfileName] = useState<string | null>(null);
   const [profileImage, setProfileImage] = useState<string | null>(null);
 
@@ -53,6 +53,8 @@ export function DashboardHeader() {
   const displayImage = profileImage ?? user?.image ?? null;
   const displayEmail = user?.email || "";
   const initial = displayName.charAt(0).toUpperCase();
+  // Session role decides the dashboard root; a missing role fails closed to customer.
+  const profileHref = `${DASHBOARD_ROUTES[user?.role ?? "customer"]}/profile`;
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-black/90 backdrop-blur-md">
@@ -73,41 +75,9 @@ export function DashboardHeader() {
           </div>
         </div>
 
-        {/* Notification bar beside customer profile */}
         <div className="flex items-center gap-3 sm:gap-4">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setNotifOpen((prev) => !prev)}
-              aria-label="Notifications"
-              className="relative flex size-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-neutral-300 transition-colors hover:border-red-500/40 hover:text-white"
-            >
-              <Bell className="h-4 w-4" />
-              <span className="absolute right-2 top-2 size-1.5 rounded-full bg-red-500" />
-            </button>
-
-            {notifOpen && (
-              <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-white/10 bg-neutral-950 p-4 shadow-2xl">
-                <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  Notifications
-                </p>
-                <p className="mt-2 text-xs leading-relaxed text-neutral-400">
-                  Booking status updates and payment reminders will appear here as your
-                  events progress.
-                </p>
-                <Link
-                  href="/dashboard/customer/bookings"
-                  onClick={() => setNotifOpen(false)}
-                  className="mt-3 inline-block text-xs font-semibold text-red-400 hover:text-red-300"
-                >
-                  View my bookings →
-                </Link>
-              </div>
-            )}
-          </div>
-
           <Link
-            href="/dashboard/customer/profile"
+            href={profileHref}
             className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-1.5 transition-colors hover:border-red-500/40"
           >
             {displayImage ? (

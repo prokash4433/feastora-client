@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Edit, Eye, Plus, RefreshCw, Trash2, Users } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { listPackages } from "@/services/package.service";
 import type { PackageListItem } from "@/types/package";
 
@@ -117,8 +118,15 @@ export default function ManagerPackagesPage() {
                   <span className="absolute left-3 top-3 rounded-full border border-red-500/40 bg-black/75 px-2.5 py-0.5 text-[11px] font-semibold text-red-300">
                     {pkg.category.name}
                   </span>
-                  <span className="absolute right-3 top-3 rounded-full border border-emerald-500/35 bg-black/75 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-                    Available
+                  <span
+                    className={cn(
+                      "absolute right-3 top-3 rounded-full border bg-black/75 px-2.5 py-0.5 text-[11px] font-semibold",
+                      pkg.isAvailable === false
+                        ? "border-white/15 text-neutral-400"
+                        : "border-emerald-500/35 text-emerald-300",
+                    )}
+                  >
+                    {pkg.isAvailable === false ? "Unavailable" : "Available"}
                   </span>
                 </div>
                 <div className="p-5">

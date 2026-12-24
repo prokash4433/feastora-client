@@ -98,7 +98,7 @@ Defined in [`.env.example`](.env.example) — copy to `.env.local`.
 
 | Variable                   | Purpose                                               |
 | -------------------------- | ----------------------------------------------------- |
-| `NEXT_PUBLIC_API_BASE_URL` | Express API base URL (`http://localhost:4000/api/v1`) |
+| `NEXT_PUBLIC_API_BASE_URL` | Express API base URL (`http://localhost:5000/api/v1`) |
 | `NEXT_PUBLIC_APP_URL`      | Public URL of this app                                |
 
 > All secrets (Stripe, Gemini, MongoDB, Better Auth secret) live **only** on the

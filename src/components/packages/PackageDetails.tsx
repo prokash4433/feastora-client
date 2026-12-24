@@ -100,12 +100,17 @@ export function PackageDetails({
       label: "Serving time",
       value: pkg.servingDuration ?? "Flexible",
     },
-    {
-      icon: CalendarClock,
-      label: "Book ahead",
-      value:
-        typeof pkg.leadTimeDays === "number" ? `${pkg.leadTimeDays}+ days` : "3+ days",
-    },
+    // Only shown when the backend actually stores a lead time — inventing a
+    // number here would misrepresent a real booking requirement.
+    ...(typeof pkg.leadTimeDays === "number"
+      ? [
+          {
+            icon: CalendarClock,
+            label: "Book ahead",
+            value: `${pkg.leadTimeDays}+ days`,
+          },
+        ]
+      : []),
   ];
 
   const additionalInfoRows = [
@@ -146,12 +151,14 @@ export function PackageDetails({
     Boolean(row.value),
   );
 
-  const managerName = pkg.manager.name.trim() || "Salim Uddin";
-  const managerEmail = pkg.manager.email.trim() || "salim.uddin@feastora.com";
-  const managerAvatar =
-    "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop&crop=face";
+  // Real catering-manager data returned by GET /packages/:id — never a
+  // placeholder identity. An empty name/email simply means no manager has
+  // been assigned yet, so the UI states that instead of inventing a person
+  // (and an avatar) for the package to be "managed by".
+  const managerName = pkg.manager.name.trim();
+  const managerEmail = pkg.manager.email.trim();
   const businessName = pkg.manager.businessName.trim();
-  const businessInitial = businessName ? businessName.charAt(0).toUpperCase() : "";
+  const businessInitial = (businessName || managerName).charAt(0).toUpperCase();
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
@@ -329,12 +336,15 @@ export function PackageDetails({
             <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-neutral-950 via-neutral-950/95 to-black p-5 shadow-[0_20px_50px_-24px_rgba(220,38,38,0.35)] sm:p-6">
               {/* Header */}
               <div className="flex flex-wrap items-center gap-4">
-                <div className="relative size-14 shrink-0 overflow-hidden rounded-full border border-red-500/40 bg-gradient-to-br from-red-600 to-red-800 shadow-[0_0_24px_-6px_rgba(220,38,38,0.85)]">
-                  <img
-                    src={managerAvatar}
-                    alt={managerName}
-                    className="h-full w-full object-cover"
-                  />
+                {/* Initials instead of a stock photo — the API has no avatar
+                    field, so any photo here would be a fabricated identity. */}
+                <div
+                  className="flex size-14 shrink-0 items-center justify-center rounded-full border border-red-500/40 bg-gradient-to-br from-red-600 to-red-800 shadow-[0_0_24px_-6px_rgba(220,38,38,0.85)]"
+                  aria-hidden="true"
+                >
+                  <span className="font-heading text-xl font-semibold text-white">
+                    {businessInitial || "F"}
+                  </span>
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -354,7 +364,7 @@ export function PackageDetails({
                       data-testid="manager-name"
                       className="font-medium text-neutral-300"
                     >
-                      {managerName}
+                      {managerName || "Awaiting assignment"}
                     </span>
                   </p>
                 </div>
@@ -417,7 +427,7 @@ export function PackageDetails({
                     className="min-w-[80px] text-neutral-400"
                     aria-label="Manager email not assigned yet"
                   >
-                    {managerEmail}
+                    {managerEmail || "Not assigned yet"}
                   </span>
                 </span>
               </div>

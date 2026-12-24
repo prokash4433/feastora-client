@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, Loader2, Plus, Save, Trash2, Upload } from "lucide-react";
+import { getPackageFacets } from "@/services/package.service";
 import { uploadProfileImage } from "@/services/upload.service";
+import type { PackageFacets } from "@/types/package";
 
 interface MenuItemDraft {
   id: string;
@@ -16,7 +18,7 @@ interface MenuItemDraft {
 export default function ManagerCreatePackagePage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("Wedding");
+  const [categoryId, setCategoryId] = useState("");
   const [pricePerPerson, setPricePerPerson] = useState("1200");
   const [minGuestCount, setMinGuestCount] = useState("50");
   const [additionalInfo, setAdditionalInfo] = useState("");
@@ -32,6 +34,25 @@ export default function ManagerCreatePackagePage() {
     },
   ]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [categories, setCategories] = useState<PackageFacets["categories"]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getPackageFacets(controller.signal)
+      .then((facets) => {
+        setCategories(facets.categories);
+        setCategoriesError(false);
+        setCategoriesLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setCategoriesError(true);
+        setCategoriesLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -122,14 +143,23 @@ export default function ManagerCreatePackagePage() {
             <label className="space-y-1.5 text-xs font-medium text-neutral-300">
               Catering Category
               <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                required
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-white/10 bg-black px-3.5 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
               >
-                <option value="Wedding">Wedding</option>
-                <option value="Corporate">Corporate</option>
-                <option value="Birthday">Birthday</option>
-                <option value="Family Gathering">Family Gathering</option>
+                <option value="" disabled>
+                  {categoriesLoading
+                    ? "Loading categories…"
+                    : categoriesError
+                      ? "Categories failed to load"
+                      : "Select a category"}
+                </option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
               </select>
             </label>
 

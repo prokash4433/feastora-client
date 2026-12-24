@@ -50,8 +50,24 @@ export function myBookings(signal?: AbortSignal): Promise<BookingCreatedRecord[]
   return api.get<BookingCreatedRecord[]>("/bookings/me", { auth: true, signal });
 }
 
-export function managerBookings(signal?: AbortSignal): Promise<BookingCreatedRecord[]> {
-  return api.get<BookingCreatedRecord[]>("/bookings/manager", { auth: true, signal });
+/**
+ * Booking requests for the signed-in manager's packages (FR-064).
+ *
+ * The endpoint answers with a plain array when no pagination is requested
+ * (the dashboard pages' contract) and with `{ items, pagination }` when
+ * `page`/`limit` are supplied — normalise both here so callers always get a
+ * real array and can never crash on `.filter`/`.map`.
+ */
+export async function managerBookings(
+  signal?: AbortSignal,
+): Promise<BookingCreatedRecord[]> {
+  const data = await api.get<BookingCreatedRecord[] | { items?: BookingCreatedRecord[] }>(
+    "/bookings/manager",
+    { auth: true, signal },
+  );
+  if (Array.isArray(data)) return data;
+  if (data && typeof data === "object" && Array.isArray(data.items)) return data.items;
+  return [];
 }
 
 export function decideBooking(

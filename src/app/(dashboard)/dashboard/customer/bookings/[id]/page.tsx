@@ -21,14 +21,21 @@ function formatBdt(amount: number): string {
 }
 
 const PROGRESS_STEPS = [
-  { key: "Pending", label: "Requested", subtitle: "Awaiting manager approval" },
-  { key: "Confirmed", label: "Confirmed", subtitle: "Booking confirmed" },
-  { key: "Preparing", label: "Preparing", subtitle: "Event preparation in progress" },
-  { key: "Completed", label: "Completed", subtitle: "Service completed" },
+  { statuses: ["Pending"], label: "Requested", subtitle: "Awaiting manager approval" },
+  { statuses: ["Confirmed"], label: "Confirmed", subtitle: "Booking confirmed" },
+  {
+    // The API reports the live event under both phases; both sit on this step.
+    statuses: ["Preparation", "In Progress"],
+    label: "Preparing",
+    subtitle: "Event preparation in progress",
+  },
+  { statuses: ["Completed"], label: "Completed", subtitle: "Service completed" },
 ] as const;
 
 function getStepIndex(status: string): number {
-  const idx = PROGRESS_STEPS.findIndex((s) => s.key === status);
+  const idx = PROGRESS_STEPS.findIndex((step) =>
+    (step.statuses as readonly string[]).includes(status),
+  );
   return idx === -1 ? 0 : idx;
 }
 
@@ -173,7 +180,7 @@ function CustomerBookingDetailsContent() {
           {PROGRESS_STEPS.map((step, index) => {
             const done = index <= activeStep;
             return (
-              <div key={step.key} className="relative flex flex-col items-center text-center">
+              <div key={step.label} className="relative flex flex-col items-center text-center">
                 {index < PROGRESS_STEPS.length - 1 && (
                   <div
                     aria-hidden="true"

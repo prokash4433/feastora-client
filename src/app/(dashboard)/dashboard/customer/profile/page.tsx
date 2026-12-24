@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Loader2, Save, Upload, User } from "lucide-react";
+import { Loader2, RefreshCw, Save, Upload, User } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { uploadProfileImage } from "@/services/upload.service";
 import { getProfile, updateProfile } from "@/services/user.service";
@@ -18,21 +18,31 @@ export default function CustomerProfilePage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    // No silent `.catch(...)` — a failed load must surface as an error state
+    // with retry instead of a form full of blank fields that looks like real
+    // profile data.
     getProfile(controller.signal)
       .then((profile) => {
         if (profile.name) setName(profile.name);
         if (profile.image) setImageUrl(profile.image);
         if (profile.phone) setPhone(profile.phone);
         if (profile.address) setAddress(profile.address);
+        setError(null);
+        setLoading(false);
       })
-      .catch(() => {
-        /* keep session defaults */
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(err instanceof Error ? err.message : "Could not load your profile.");
+        setLoading(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -96,6 +106,35 @@ export default function CustomerProfilePage() {
       setSaving(false);
     }
   };
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-3xl animate-pulse space-y-6">
+        <div className="h-8 w-56 rounded bg-neutral-900" />
+        <div className="h-80 rounded-2xl border border-white/10 bg-neutral-950" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="mx-auto w-full max-w-3xl rounded-2xl border border-red-500/30 bg-red-950/20 p-8 text-center">
+        <p className="text-base font-semibold text-white">Could not load profile</p>
+        <p className="mt-2 text-sm text-neutral-400">{error}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setLoading(true);
+            setAttempt((a) => a + 1);
+          }}
+          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">

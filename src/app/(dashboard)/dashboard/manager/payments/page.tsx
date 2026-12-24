@@ -1,19 +1,69 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CreditCard } from "lucide-react";
+import { CreditCard, RefreshCw } from "lucide-react";
 import { managerBookings, type BookingCreatedRecord } from "@/services/booking.service";
 
 export default function ManagerPaymentsPage() {
   const [bookings, setBookings] = useState<BookingCreatedRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    // No `.catch(() => [])` here on purpose: a failed request must surface
+    // in the error state below instead of silently rendering ৳0 revenue and
+    // an empty "no transactions" list as if that were real data.
     managerBookings(controller.signal)
-      .then((data) => setBookings(data))
-      .catch(() => {});
+      .then((data) => {
+        setBookings(data);
+        setError(null);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(
+          err instanceof Error ? err.message : "Could not load payment records.",
+        );
+        setLoading(false);
+      });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-7xl animate-pulse space-y-6">
+        <div className="h-8 w-72 rounded bg-neutral-900" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="h-24 rounded-2xl border border-white/10 bg-neutral-950" />
+          ))}
+        </div>
+        <div className="h-72 rounded-2xl border border-white/10 bg-neutral-950" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="mx-auto w-full max-w-3xl rounded-2xl border border-red-500/30 bg-red-950/20 p-8 text-center">
+        <p className="text-base font-semibold text-white">Could not load payments</p>
+        <p className="mt-2 text-sm text-neutral-400">{error}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setLoading(true);
+            setAttempt((a) => a + 1);
+          }}
+          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   const paid = bookings.filter((b) => (b.paymentStatus as string) === "Paid");
   const pending = bookings.filter(

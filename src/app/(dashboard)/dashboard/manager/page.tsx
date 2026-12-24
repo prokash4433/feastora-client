@@ -33,7 +33,9 @@ export default function ManagerDashboardPage() {
     const controller = new AbortController();
     Promise.all([
       listPackages({ limit: 50 }, controller.signal),
-      managerBookings(controller.signal).catch(() => [] as BookingCreatedRecord[]),
+      // No `.catch(() => [])` here on purpose: a failed request must surface
+      // in the error state below instead of silently rendering zeroed stats.
+      managerBookings(controller.signal),
     ])
       .then(([pkgRes, mgrBookings]) => {
         setPackages(pkgRes.items);

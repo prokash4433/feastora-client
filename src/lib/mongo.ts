@@ -15,15 +15,18 @@ let clientPromise: Promise<MongoClient> | null = null;
 function databaseNameFrom(uri: string): string {
   // `new URL()` rejects multi-host mongodb:// URIs, so parse by hand:
   // drop the query, the scheme and any userinfo, then read the path segment.
+  // The fallback MUST match the Express API's default (`feastoraDB`, see
+  // feastora-server src/config/database.ts) so auth users and API data live
+  // in the same database even when the URI carries no path.
   try {
     const withoutQuery = uri.split("?")[0] ?? uri;
     const withoutScheme = withoutQuery.replace(/^mongodb(\+srv)?:\/\//i, "");
     const afterUserInfo = withoutScheme.replace(/^.*@/, "");
     const segments = afterUserInfo.split("/");
     const name = segments.length > 1 ? segments[1] : "";
-    return name || "feastora";
+    return name || "feastoraDB";
   } catch {
-    return "feastora";
+    return "feastoraDB";
   }
 }
 

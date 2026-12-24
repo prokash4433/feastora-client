@@ -1,10 +1,38 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Save, Upload, User } from "lucide-react";
+import { Loader2, RefreshCw, Save, Upload, User } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { api } from "@/lib/api-client";
 import { uploadProfileImage } from "@/services/upload.service";
-import { getProfile, updateProfile } from "@/services/user.service";
+import {
+  getProfile,
+  updateProfile,
+  type UserProfileRecord,
+} from "@/services/user.service";
+
+/**
+ * `GET /users/me` also returns the nested business profile
+ * (feastora-server `users.repository.ts` → `UserRecord.businessProfile`),
+ * which the shared `UserProfileRecord` type does not declare yet.
+ */
+type ProfileWithBusiness = UserProfileRecord & {
+  businessProfile?: {
+    businessName?: string;
+    businessDescription?: string;
+  };
+};
+
+/**
+ * `PATCH /users/me` only accepts name/image/phone/address — business fields
+ * live on the dedicated `PATCH /users/me/business` endpoint (manager/admin).
+ */
+function updateBusinessProfile(payload: {
+  businessName?: string;
+  businessDescription?: string;
+}) {
+  return api.patch("/users/me/business", payload, { auth: true });
+}
 
 export default function ManagerProfilePage() {
   const { user } = useAuth();
@@ -16,21 +44,36 @@ export default function ManagerProfilePage() {
   const [imageUrl, setImageUrl] = useState(user?.image ?? "");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
+    // No silent `.catch(() => {})` — a failed load must surface as an error
+    // state with retry instead of a form full of blank fields that looks like
+    // real profile data.
     getProfile(controller.signal)
       .then((p) => {
         if (p.name) setName(p.name);
         if (p.image) setImageUrl(p.image);
         if (p.phone) setPhone(p.phone);
         if (p.address) setAddress(p.address);
+        const business = (p as ProfileWithBusiness).businessProfile;
+        if (business?.businessName) setBusinessName(business.businessName);
+        if (business?.businessDescription) setBusinessDesc(business.businessDescription);
+        setError(null);
+        setLoading(false);
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(err instanceof Error ? err.message : "Could not load your profile.");
+        setLoading(false);
+      });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -74,13 +117,58 @@ export default function ManagerProfilePage() {
           detail: { name: updated.name, image: updated.image },
         }),
       );
-      setStatusMsg("Manager profile updated successfully.");
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : "Could not update profile.");
+      setSaving(false);
+      return;
+    }
+
+    try {
+      await updateBusinessProfile({
+        // `businessName` requires ≥2 chars server-side; omit it when blank so
+        // clearing the field does not fail validation.
+        ...(businessName.trim() ? { businessName: businessName.trim() } : {}),
+        businessDescription: businessDesc.trim(),
+      });
+      setStatusMsg("Manager profile updated successfully.");
+    } catch (err: unknown) {
+      setErrorMsg(
+        "Personal details were saved, but business details could not be saved: " +
+          (err instanceof Error ? err.message : "unknown error."),
+      );
     } finally {
       setSaving(false);
     }
   };
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-3xl animate-pulse space-y-6">
+        <div className="h-8 w-64 rounded bg-neutral-900" />
+        <div className="h-[32rem] rounded-2xl border border-white/10 bg-neutral-950" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="mx-auto w-full max-w-3xl rounded-2xl border border-red-500/30 bg-red-950/20 p-8 text-center">
+        <p className="text-base font-semibold text-white">Could not load profile</p>
+        <p className="mt-2 text-sm text-neutral-400">{error}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setLoading(true);
+            setAttempt((a) => a + 1);
+          }}
+          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
