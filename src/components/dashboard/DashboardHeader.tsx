@@ -8,14 +8,35 @@ import { useAuth } from "@/hooks/useAuth";
 import { DASHBOARD_ROUTES } from "@/lib/constants";
 import { getProfile } from "@/services/user.service";
 
-function getPageTitle(pathname: string): string {
-  if (pathname === "/dashboard/customer") return "Dashboard Overview";
-  if (pathname.startsWith("/dashboard/customer/packages")) return "Explore Catering Packages";
-  if (pathname.startsWith("/dashboard/customer/bookings/")) return "Booking Details";
-  if (pathname.startsWith("/dashboard/customer/bookings")) return "My Bookings";
-  if (pathname.startsWith("/dashboard/customer/payments")) return "Payment History";
-  if (pathname.startsWith("/dashboard/customer/profile")) return "Profile Management";
-  return "Dashboard";
+function getPageMeta(pathname: string): { title: string; subtitle?: string; breadcrumb?: string } {
+  if (pathname === "/dashboard/admin") {
+    return { title: "Admin Overview", subtitle: "Platform-wide metrics, analytics, and recent activity", breadcrumb: "Admin / Overview" };
+  }
+  if (pathname.startsWith("/dashboard/admin/managers")) {
+    return { title: "Manage Catering Managers", subtitle: "Authorize, monitor, and manage catering partners", breadcrumb: "Admin / Managers" };
+  }
+  if (pathname.startsWith("/dashboard/admin/customers")) {
+    return { title: "Manage Customers", subtitle: "View accounts, booking history, and role permissions", breadcrumb: "Admin / Customers" };
+  }
+  if (pathname.startsWith("/dashboard/admin/packages")) {
+    return { title: "Manage Catering Packages", subtitle: "Oversee platform packages, visibility, and pricing", breadcrumb: "Admin / Packages" };
+  }
+  if (pathname.startsWith("/dashboard/admin/categories")) {
+    return { title: "Manage Categories", subtitle: "Create and organize catering service categories", breadcrumb: "Admin / Categories" };
+  }
+  if (pathname.startsWith("/dashboard/admin/bookings")) {
+    return { title: "Manage All Bookings", subtitle: "Monitor platform bookings, statuses, and reported issues", breadcrumb: "Admin / Bookings" };
+  }
+  if (pathname.startsWith("/dashboard/admin/transactions")) {
+    return { title: "Manage Transactions", subtitle: "Track Stripe payments, revenue, and pending settlements", breadcrumb: "Admin / Transactions" };
+  }
+  if (pathname === "/dashboard/customer") return { title: "Dashboard Overview" };
+  if (pathname.startsWith("/dashboard/customer/packages")) return { title: "Explore Catering Packages" };
+  if (pathname.startsWith("/dashboard/customer/bookings/")) return { title: "Booking Details" };
+  if (pathname.startsWith("/dashboard/customer/bookings")) return { title: "My Bookings" };
+  if (pathname.startsWith("/dashboard/customer/payments")) return { title: "Payment History" };
+  if (pathname.startsWith("/dashboard/customer/profile")) return { title: "Profile Management" };
+  return { title: "Dashboard" };
 }
 
 export function DashboardHeader() {
@@ -48,7 +69,7 @@ export function DashboardHeader() {
     };
   }, []);
 
-  const title = getPageTitle(pathname);
+  const { title, subtitle, breadcrumb } = getPageMeta(pathname);
   const displayName = profileName || user?.name || "Customer";
   const displayImage = profileImage ?? user?.image ?? null;
   const displayEmail = user?.email || "";
@@ -69,9 +90,17 @@ export function DashboardHeader() {
             <Menu className="h-5 w-5" />
           </button>
           <div>
+            {breadcrumb && (
+              <p className="text-[11px] font-medium uppercase tracking-wider text-red-400">
+                {breadcrumb}
+              </p>
+            )}
             <h1 className="font-heading text-base font-semibold text-white sm:text-lg">
               {title}
             </h1>
+            {subtitle && (
+              <p className="hidden text-xs text-neutral-400 sm:block">{subtitle}</p>
+            )}
           </div>
         </div>
 

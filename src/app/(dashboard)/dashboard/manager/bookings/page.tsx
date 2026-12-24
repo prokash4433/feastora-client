@@ -13,6 +13,7 @@ export default function ManagerBookingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -33,11 +34,18 @@ export default function ManagerBookingsPage() {
 
   const handleDecision = async (id: string, decision: "Confirmed" | "Rejected") => {
     setBusyId(id);
+    setActionError(null);
     try {
       const updated = await decideBooking(id, decision);
       setBookings((prev) => prev.map((b) => (b.id === id ? updated : b)));
-    } catch {
-      /* ignore */
+    } catch (err) {
+      // Without this the row would silently keep its old status and the
+      // manager would assume the decision was saved.
+      setActionError(
+        err instanceof Error
+          ? `Could not ${decision === "Confirmed" ? "accept" : "reject"} the request: ${err.message}`
+          : "Could not save the decision. Please try again.",
+      );
     } finally {
       setBusyId(null);
     }
@@ -82,6 +90,12 @@ export default function ManagerBookingsPage() {
           Review customer requests, inspect selected packages, and accept or reject based on availability.
         </p>
       </div>
+
+      {actionError && (
+        <p className="rounded-xl border border-red-500/30 bg-red-950/30 px-4 py-2.5 text-xs text-red-200">
+          {actionError}
+        </p>
+      )}
 
       {bookings.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/10 bg-neutral-950 p-12 text-center">

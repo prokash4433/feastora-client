@@ -5,20 +5,25 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Loader2, Plus, Save, Trash2, Upload } from "lucide-react";
 import { getPackageFacets } from "@/services/package.service";
 import { uploadProfileImage } from "@/services/upload.service";
-import type { PackageFacets } from "@/types/package";
+import { api } from "@/lib/api-client";
+import { useRouter } from "next/navigation";
+import type { MenuCourse, PackageFacets } from "@/types/package";
 
 interface MenuItemDraft {
   id: string;
   name: string;
-  course: "Appetizer" | "Main Course" | "Dessert" | "Beverage";
+  course: MenuCourse;
   description: string;
   image: string;
 }
 
 export default function ManagerCreatePackagePage() {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [categoryId, setCategoryId] = useState("");
+  // POST /manager/packages expects `category` as the category's slug (or
+  // display name) — the API resolves it to a categoryId itself.
+  const [categorySlug, setCategorySlug] = useState("");
   const [pricePerPerson, setPricePerPerson] = useState("1200");
   const [minGuestCount, setMinGuestCount] = useState("50");
   const [additionalInfo, setAdditionalInfo] = useState("");
@@ -33,7 +38,8 @@ export default function ManagerCreatePackagePage() {
       image: "",
     },
   ]);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [categories, setCategories] = useState<PackageFacets["categories"]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState(false);
@@ -95,11 +101,44 @@ export default function ManagerCreatePackagePage() {
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStatusMsg(
-      "Create Package endpoint (POST /packages) is not yet enabled on the server.",
-    );
+    setErrorMsg(null);
+
+    // Menu rows the manager left blank would be rejected server-side
+    // (menuItemSchema requires a name) — drop them instead of failing the
+    // whole submission over an empty row.
+    const filledMenuItems = menuItems
+      .filter((item) => item.name.trim().length > 0)
+      .map(({ name: itemName, course, description: itemDescription }) => ({
+        name: itemName.trim(),
+        course,
+        ...(itemDescription.trim() ? { description: itemDescription.trim() } : {}),
+      }));
+
+    setSubmitting(true);
+    try {
+      await api.post(
+        "/manager/packages",
+        {
+          title: name.trim(),
+          description: description.trim(),
+          category: categorySlug,
+          pricePerGuest: Number(pricePerPerson),
+          minGuests: Number(minGuestCount),
+          ...(packageImage ? { images: [packageImage] } : {}),
+          ...(additionalInfo.trim() ? { additionalInfo: additionalInfo.trim() } : {}),
+          menuItems: filledMenuItems,
+        },
+        { auth: true },
+      );
+      router.push("/dashboard/manager/packages");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not create the package. Please try again.",
+      );
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -144,8 +183,8 @@ export default function ManagerCreatePackagePage() {
               Catering Category
               <select
                 required
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
+                value={categorySlug}
+                onChange={(e) => setCategorySlug(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-white/10 bg-black px-3.5 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
               >
                 <option value="" disabled>
@@ -156,7 +195,9 @@ export default function ManagerCreatePackagePage() {
                       : "Select a category"}
                 </option>
                 {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
+                  // Fall back to the display name if a category ever lacks a
+                  // slug — the API resolves either representation.
+                  <option key={c.id} value={c.slug || c.name}>
                     {c.name}
                   </option>
                 ))}
@@ -280,10 +321,10 @@ export default function ManagerCreatePackagePage() {
                   }
                   className="rounded-lg border border-white/10 bg-black px-3 py-2 text-xs text-white sm:col-span-3"
                 >
-                  <option value="Appetizer">Appetizer</option>
+                  <option value="Starters">Starters</option>
                   <option value="Main Course">Main Course</option>
-                  <option value="Dessert">Dessert</option>
-                  <option value="Beverage">Beverage</option>
+                  <option value="Desserts">Desserts</option>
+                  <option value="Beverages">Beverages</option>
                 </select>
                 <input
                   type="text"
@@ -307,18 +348,23 @@ export default function ManagerCreatePackagePage() {
           </div>
         </div>
 
-        {statusMsg && (
-          <p className="rounded-xl border border-amber-500/30 bg-amber-950/20 px-4 py-2.5 text-xs text-amber-200">
-            {statusMsg}
+        {errorMsg && (
+          <p className="rounded-xl border border-red-500/30 bg-red-950/30 px-4 py-2.5 text-xs text-red-200">
+            {errorMsg}
           </p>
         )}
 
         <button
           type="submit"
-          className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-red-500"
+          disabled={submitting}
+          className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <Save className="h-4 w-4" />
-          Save Package
+          {submitting ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Save className="h-4 w-4" aria-hidden="true" />
+          )}
+          {submitting ? "Saving…" : "Save Package"}
         </button>
       </form>
     </div>

@@ -6,7 +6,6 @@ import {
   BadgeCheck,
   CalendarClock,
   CalendarDays,
-  ChefHat,
   ChevronRight,
   Clock,
   Mail,
