@@ -10,6 +10,7 @@ import {
   Clock,
   CreditCard,
   Loader2,
+  Receipt,
   RefreshCw,
   XCircle,
 } from "lucide-react";
@@ -17,9 +18,11 @@ import { myBookings, type BookingCreatedRecord } from "@/services/booking.servic
 import {
   createCheckoutSession,
   getBookingPayment,
+  isPayableBookingStatus,
   myPayments,
   type PaymentSummary,
 } from "@/services/payment.service";
+import { PaymentReceipt } from "@/components/payment/PaymentReceipt";
 import { cn } from "@/lib/utils";
 
 function formatAmount(amount: number, currency: string): string {
@@ -156,6 +159,7 @@ function CustomerPaymentsContent() {
   const [attempt, setAttempt] = useState(0);
   const [payingId, setPayingId] = useState<string | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<PaymentSummary | null>(null);
 
   const load = useCallback((signal: AbortSignal) => {
     return Promise.all([myBookings(signal), myPayments({ limit: 20 }, signal)]);
@@ -180,9 +184,11 @@ function CustomerPaymentsContent() {
     return () => controller.abort();
   }, [attempt, load]);
 
+  // Invoice due: the manager accepted the booking (Confirmed → Completed)
+  // and no verified payment has settled it yet.
   const awaitingPayment = bookings.filter(
     (b) =>
-      (b.bookingStatus as string) === "Completed" &&
+      isPayableBookingStatus(b.bookingStatus as string) &&
       (b.paymentStatus as string) !== "Paid",
   );
   const paidCount = history.filter((t) => t.status === "Paid").length;
@@ -236,13 +242,14 @@ function CustomerPaymentsContent() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <>
+    <div className="mx-auto w-full max-w-7xl space-y-6 print:hidden">
       <div>
         <h2 className="font-heading text-2xl font-semibold text-white">Payments</h2>
         <p className="mt-1 text-sm text-neutral-400">
-          Pay the full invoice in one secure Stripe checkout after your catering event is
-          marked Completed. Payment status is confirmed by our server — never by the
-          redirect alone.
+          Pay the full invoice in one secure Stripe checkout as soon as your Catering
+          Manager accepts the booking. Payment status is confirmed by our server — never
+          by the redirect alone.
         </p>
       </div>
 
@@ -295,7 +302,7 @@ function CustomerPaymentsContent() {
             {awaitingPayment.length}
           </p>
           <p className="mt-1 text-[11px] text-neutral-500">
-            Completed events, invoice due
+            Accepted bookings, invoice due
           </p>
         </div>
         <div className="rounded-2xl border border-white/10 bg-neutral-950 p-5">
@@ -321,7 +328,7 @@ function CustomerPaymentsContent() {
       <section className="rounded-2xl border border-white/10 bg-neutral-950 p-5">
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-heading text-base font-semibold text-white">
-            Completed bookings awaiting payment
+            Bookings awaiting payment
           </h3>
           <span className="text-xs text-neutral-500">{awaitingPayment.length} due</span>
         </div>
@@ -330,8 +337,8 @@ function CustomerPaymentsContent() {
           <div className="mt-4 rounded-xl border border-dashed border-white/10 p-8 text-center">
             <Clock className="mx-auto h-7 w-7 text-neutral-600" />
             <p className="mt-3 text-sm text-neutral-400">
-              Nothing to pay right now. Invoices appear here once a manager marks your
-              event Completed.
+              Nothing to pay right now. Invoices appear here once your Catering Manager
+              accepts your booking.
             </p>
           </div>
         ) : (
@@ -397,19 +404,23 @@ function CustomerPaymentsContent() {
           <div className="mt-4 rounded-xl border border-dashed border-white/10 p-8 text-center">
             <CreditCard className="mx-auto h-7 w-7 text-neutral-600" />
             <p className="mt-3 text-sm text-neutral-400">
-              No transactions yet — payments start after your event is completed.
+              No transactions yet — the invoice becomes payable once your Catering
+              Manager accepts your booking.
             </p>
           </div>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
+            <table className="w-full min-w-[960px] text-left text-sm">
               <thead>
                 <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-neutral-500">
                   <th className="pb-3 font-medium">Transaction ID</th>
-                  <th className="pb-3 font-medium">Package</th>
-                  <th className="pb-3 font-medium">Amount</th>
-                  <th className="pb-3 font-medium">Date</th>
+                  <th className="pb-3 font-medium">Package / Booking</th>
+                  <th className="pb-3 font-medium">Guests</th>
+                  <th className="pb-3 font-medium">Total paid</th>
+                  <th className="pb-3 font-medium">Payment date</th>
+                  <th className="pb-3 font-medium">Method</th>
                   <th className="pb-3 font-medium">Status</th>
+                  <th className="pb-3 text-right font-medium">Receipt</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06]">
@@ -418,15 +429,38 @@ function CustomerPaymentsContent() {
                     <td className="py-4 font-mono text-xs text-neutral-300">
                       {t.transactionId}
                     </td>
-                    <td className="py-4 font-medium text-white">{t.packageTitle}</td>
+                    <td className="py-4">
+                      <p className="font-medium text-white">{t.packageTitle}</p>
+                      <p className="mt-0.5 font-mono text-[11px] text-neutral-500">
+                        {t.bookingId}
+                      </p>
+                    </td>
+                    <td className="py-4 text-neutral-400 tabular-nums">
+                      {t.guestCount ? `${t.guestCount}` : "—"}
+                    </td>
                     <td className="py-4 font-semibold text-white tabular-nums">
                       {formatAmount(t.amount, t.currency)}
                     </td>
                     <td className="py-4 text-neutral-400">
                       {formatDate(t.paidAt ?? t.createdAt)}
                     </td>
+                    <td className="py-4 text-neutral-400">{t.paymentMethod ?? "card"}</td>
                     <td className="py-4">
                       <StatusBadge status={t.status} />
+                    </td>
+                    <td className="py-4 text-right">
+                      {t.status === "Paid" ? (
+                        <button
+                          type="button"
+                          onClick={() => setReceipt(t)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:border-red-500/50 hover:bg-red-600/10"
+                        >
+                          <Receipt className="h-3.5 w-3.5" />
+                          Receipt
+                        </button>
+                      ) : (
+                        <span className="text-xs text-neutral-600">—</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -444,6 +478,14 @@ function CustomerPaymentsContent() {
         <ArrowRight className="h-3.5 w-3.5" />
       </Link>
     </div>
+
+    {receipt && (
+      <PaymentReceipt
+        payment={receipt}
+        onClose={() => setReceipt(null)}
+      />
+    )}
+    </>
   );
 }
 

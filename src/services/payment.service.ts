@@ -17,10 +17,29 @@ import { api } from "@/lib/api-client";
 /** Why the Pay button is unavailable for a booking. */
 export type PaymentBlockedReason =
   | "BOOKING_NOT_FOUND"
-  | "BOOKING_NOT_COMPLETED"
+  | "BOOKING_NOT_CONFIRMED"
   | "BOOKING_NOT_ACTIVE"
   | "ALREADY_PAID"
   | null;
+
+/**
+ * Booking states in which the invoice is due — mirrors the server rule in
+ * `feastora-server/src/config/payment.ts`. Payment unlocks the moment the
+ * catering manager accepts the booking (`Confirmed`) and stays open through
+ * the event workflow. This list only drives WHAT WE SHOW; the API enforces
+ * the same rule independently.
+ */
+export const PAYABLE_BOOKING_STATUSES = [
+  "Confirmed",
+  "Preparation",
+  "In Progress",
+  "Completed",
+] as const;
+
+/** Client-side mirror of the server's checkout gate (display decisions only). */
+export function isPayableBookingStatus(status: string): boolean {
+  return (PAYABLE_BOOKING_STATUSES as readonly string[]).includes(status);
+}
 
 export interface CheckoutSessionResult {
   bookingId: string;
@@ -40,6 +59,9 @@ export interface PaymentSummary {
   transactionId: string;
   bookingId: string;
   packageTitle: string;
+  /** Snapshotted at checkout so the receipt can never drift (FR-083). */
+  guestCount?: number;
+  pricePerPerson?: number;
   /** Denormalised onto the row for manager/admin tables (may be empty). */
   customerName?: string;
   customerEmail?: string;
@@ -48,6 +70,13 @@ export interface PaymentSummary {
   amountMinor: number;
   currency: string;
   status: "Pending" | "Paid" | "Failed" | "Refunded";
+  /** `stripe` today — kept so receipts can name the provider. */
+  provider?: string;
+  /** Stripe Checkout Session id (`cs_…`) — the provider reference. */
+  stripeSessionId?: string;
+  /** Stripe Payment Intent id (`pi_…`), present once the payment settled. */
+  stripePaymentIntentId?: string;
+  paymentMethod?: string;
   failureReason?: string;
   paidAt?: string;
   refundedAt?: string;
@@ -113,8 +142,9 @@ export interface ManagerPaymentsResult {
 }
 
 /**
- * Start the single Stripe transaction for a COMPLETED booking.
- * Only `bookingId` travels — the server owns the amount.
+ * Start the single Stripe transaction for an ACCEPTED booking
+ * (`Confirmed` → `Completed`). Only `bookingId` travels — the server owns
+ * the amount.
  */
 export function createCheckoutSession(
   bookingId: string,

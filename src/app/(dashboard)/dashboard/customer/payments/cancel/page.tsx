@@ -19,9 +19,9 @@ function formatAmount(amount: number, currency: string): string {
 /**
  * Stripe Checkout return page — CANCEL.
  *
- * Nothing was charged: the booking keeps its `Completed` status, the
- * payment stays `Unpaid`, and the customer can retry from the dashboard
- * whenever they like. No API call mutates anything from here.
+ * Nothing was charged: the booking keeps its status and its `Unpaid`
+ * payment flag, and the customer can retry from the dashboard whenever
+ * they like. No API call mutates anything from here.
  */
 function CancelContent() {
   const searchParams = useSearchParams();

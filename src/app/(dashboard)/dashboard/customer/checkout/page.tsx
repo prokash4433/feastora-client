@@ -39,11 +39,12 @@ function todayIso(): string {
  *
  * Two entry points, one connected flow:
  *  - `?packageId=…`  — "Book This Package": review the server-priced package,
- *    submit the booking request (NO charge — Feastora is Pay After Service
- *    Completion), then jump to Payments.
- *  - `?bookingId=…`  — a Completed, unpaid booking: show the invoice and the
- *    Pay Now button, which hands off to Stripe Checkout. The amount is
- *    recomputed by the API from MongoDB; nothing here can set a price.
+ *    submit the booking request (NO charge — nothing is due before the
+ *    manager accepts), then jump to Payments.
+ *  - `?bookingId=…`  — an accepted, unpaid booking (`Confirmed` …
+ *    `Completed`): show the invoice and the Pay button, which hands off to
+ *    Stripe Checkout. The amount is recomputed by the API from MongoDB;
+ *    nothing here can set a price.
  */
 function CheckoutContent() {
   const router = useRouter();
@@ -280,7 +281,7 @@ function CheckoutContent() {
             <span>
               No payment has been charged. The caterer reviews your request first — you
               pay the full amount in one Stripe checkout{" "}
-              <strong className="text-white">after the event is marked Completed</strong>.
+              <strong className="text-white">as soon as the booking is confirmed</strong>.
             </span>
           </div>
 
@@ -406,7 +407,7 @@ function CheckoutContent() {
                 <p className="text-center text-[11px] leading-relaxed text-neutral-400">
                   {reason === "BOOKING_NOT_ACTIVE"
                     ? "This booking was rejected or cancelled, so no payment is due."
-                    : "Payment unlocks once your catering manager marks the event Completed."}
+                    : "Payment unlocks once your catering manager accepts (confirms) your booking."}
                 </p>
               </div>
             )}
@@ -446,8 +447,8 @@ function CheckoutContent() {
           </h2>
           <p className="mt-1 text-sm text-neutral-400">
             Review the price, confirm your event details and send the request.{" "}
-            <strong className="text-white">No payment now</strong> — Feastora charges only
-            after the service is completed.
+            <strong className="text-white">No payment now</strong> — nothing is charged
+            until your Catering Manager accepts the booking.
           </p>
         </div>
 
@@ -623,8 +624,8 @@ function CheckoutContent() {
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
                   Payment is due{" "}
-                  <strong className="text-neutral-200">after the event</strong> in a
-                  single Stripe checkout. Nothing is charged now.
+                  <strong className="text-neutral-200">once your booking is confirmed</strong>{" "}
+                  in a single Stripe checkout. Nothing is charged now.
                 </span>
               </div>
             </div>

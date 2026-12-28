@@ -9,12 +9,19 @@ import {
   CreditCard,
   Loader2,
   Lock,
+  Receipt,
   RefreshCw,
   XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { myBookings, type BookingCreatedRecord } from "@/services/booking.service";
-import { createCheckoutSession } from "@/services/payment.service";
+import {
+  createCheckoutSession,
+  getBookingPayment,
+  isPayableBookingStatus,
+  type PaymentSummary,
+} from "@/services/payment.service";
+import { PaymentReceipt } from "@/components/payment/PaymentReceipt";
 import { getPackageMenuItems } from "@/services/package.service";
 import type { PackageMenuItem } from "@/types/package";
 
@@ -52,6 +59,23 @@ function CustomerBookingDetailsContent() {
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [paying, setPaying] = useState(false);
+  const [paidPayment, setPaidPayment] = useState<PaymentSummary | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+
+  // Once the booking is paid, load the transaction the SERVER recorded (it
+  // is written only by the signed Stripe webhook) so the details can show it
+  // and the receipt can be printed — never derived from a redirect URL.
+  const paidNow = booking?.paymentStatus === "Paid";
+  useEffect(() => {
+    if (!bookingId || !paidNow) return;
+    const controller = new AbortController();
+    getBookingPayment(bookingId, undefined, controller.signal)
+      .then((state) => setPaidPayment(state.payment))
+      .catch(() => {
+        /* non-blocking — the receipt button simply stays hidden */
+      });
+    return () => controller.abort();
+  }, [bookingId, paidNow]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -125,9 +149,11 @@ function CustomerBookingDetailsContent() {
   }
 
   const isPending = booking.bookingStatus === "Pending";
-  const isCompleted = (booking.bookingStatus as string) === "Completed";
   const isPaid = (booking.paymentStatus as string) === "Paid";
-  const canPay = isCompleted && !isPaid;
+  // The invoice becomes due the moment the manager accepts the booking and
+  // stays open through the event workflow (server enforces the same rule).
+  const canPay =
+    isPayableBookingStatus(booking.bookingStatus as string) && !isPaid;
   const activeStep = getStepIndex(booking.bookingStatus);
   const amountPaid = isPaid ? booking.totalAmount : 0;
   const amountDue = isPaid ? 0 : booking.totalAmount;
@@ -151,7 +177,8 @@ function CustomerBookingDetailsContent() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <>
+    <div className="mx-auto w-full max-w-6xl space-y-6 print:hidden">
       <Link
         href="/dashboard/customer/bookings"
         className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-400 hover:text-white"
@@ -345,7 +372,7 @@ function CustomerBookingDetailsContent() {
             <div className="flex items-center justify-between">
               <span className="text-neutral-400">Payment status</span>
               <span className="font-semibold text-white">
-                {isPaid ? "Paid" : "After event"}
+                {isPaid ? "Paid" : canPay ? "Unpaid — due now" : "Awaiting confirmation"}
               </span>
             </div>
             <div className="flex items-center justify-between">
@@ -378,9 +405,49 @@ function CustomerBookingDetailsContent() {
                 Pay Full Amount ({formatBdt(booking.totalAmount)})
               </button>
             ) : isPaid ? (
-              <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-semibold text-emerald-300">
-                <CheckCircle2 className="h-4 w-4" />
-                Paid in Full
+              <div className="space-y-3">
+                <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-semibold text-emerald-300">
+                  <CheckCircle2 className="h-4 w-4" />
+                  Paid in Full
+                </div>
+                {paidPayment && (
+                  <div className="rounded-xl border border-white/10 bg-black/60 p-4 text-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-neutral-400">Transaction</span>
+                      <span className="truncate font-mono text-neutral-200">
+                        {paidPayment.transactionId}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-3">
+                      <span className="text-neutral-400">Paid on</span>
+                      <span className="text-neutral-200">
+                        {paidPayment.paidAt
+                          ? new Date(paidPayment.paidAt).toLocaleString("en-US", {
+                              year: "numeric",
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })
+                          : "—"}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-3">
+                      <span className="text-neutral-400">Method</span>
+                      <span className="text-neutral-200">
+                        {paidPayment.paymentMethod ?? "card"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setReceiptOpen(true)}
+                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-xs font-semibold text-white hover:border-red-500/50 hover:bg-red-600/10"
+                    >
+                      <Receipt className="h-3.5 w-3.5" />
+                      View / Print Receipt
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <>
@@ -393,7 +460,8 @@ function CustomerBookingDetailsContent() {
                   Payment locked
                 </button>
                 <p className="text-[11px] leading-relaxed text-neutral-400">
-                  Payment unlocks once your Catering Manager marks the event as Completed.
+                  Payment unlocks as soon as your Catering Manager accepts (confirms)
+                  your booking.
                 </p>
               </>
             )}
@@ -416,6 +484,16 @@ function CustomerBookingDetailsContent() {
         </div>
       </div>
     </div>
+
+    {receiptOpen && paidPayment && (
+      <PaymentReceipt
+        payment={paidPayment}
+        bookingRef={booking.bookingRef}
+        eventDate={booking.eventDate.slice(0, 10)}
+        onClose={() => setReceiptOpen(false)}
+      />
+    )}
+    </>
   );
 }
 
