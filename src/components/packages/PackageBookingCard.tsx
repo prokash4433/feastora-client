@@ -1,29 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import {
-  Check,
-  CheckCircle2,
-  Heart,
-  Loader2,
-  Minus,
-  Plus,
-  Share2,
-  X,
-} from "lucide-react";
+import { Check, Heart, Loader2, Minus, Plus, Share2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { AUTH_ROUTES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import {
-  createBooking,
-  type BookingCreatedRecord,
-} from "@/services/booking.service";
-import {
-  getSaveStatus,
-  savePackage,
-  unsavePackage,
-} from "@/services/package.service";
+import { getSaveStatus, savePackage, unsavePackage } from "@/services/package.service";
 import type { PackageDetail } from "@/types/package";
 
 function formatCurrency(amount: number, currency: string): string {
@@ -62,16 +46,8 @@ export function PackageBookingCard({ pkg }: { pkg: PackageDetail }) {
   } | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // Booking request modal state (no payment processing)
-  const [bookingModalOpen, setBookingModalOpen] = useState(false);
-  const [eventLocation, setEventLocation] = useState("");
-  const [eventType, setEventType] = useState(pkg.category.name);
-  const [specialInstructions, setSpecialInstructions] = useState("");
-  const [submittingBooking, setSubmittingBooking] = useState(false);
-  const [bookingError, setBookingError] = useState<string | null>(null);
-  const [createdBooking, setCreatedBooking] = useState<BookingCreatedRecord | null>(
-    null,
-  );
+  // Booking request → the shared payment page (Pay After Service Completion)
+  const router = useRouter();
 
   // Hydrate saved state from MongoDB when the user is signed in.
   useEffect(() => {
@@ -145,8 +121,7 @@ export function PackageBookingCard({ pkg }: { pkg: PackageDetail }) {
     } catch (cause) {
       setFeedback({
         type: "error",
-        text:
-          cause instanceof Error ? cause.message : "Could not update saved status.",
+        text: cause instanceof Error ? cause.message : "Could not update saved status.",
       });
     } finally {
       setSaveBusy(false);
@@ -186,7 +161,6 @@ export function PackageBookingCard({ pkg }: { pkg: PackageDetail }) {
 
   const handleOpenBooking = () => {
     setDateError(null);
-    setBookingError(null);
 
     if (unavailable) {
       setFeedback({
@@ -218,36 +192,13 @@ export function PackageBookingCard({ pkg }: { pkg: PackageDetail }) {
       return;
     }
 
-    setCreatedBooking(null);
-    setBookingModalOpen(true);
-  };
-
-  const handleSubmitBooking = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setSubmittingBooking(true);
-    setBookingError(null);
-
-    try {
-      const booking = await createBooking({
-        packageId: pkg.id,
-        eventDate,
-        guestCount,
-        ...(eventLocation.trim() ? { eventLocation: eventLocation.trim() } : {}),
-        ...(eventType.trim() ? { eventType: eventType.trim() } : {}),
-        ...(specialInstructions.trim()
-          ? { specialInstructions: specialInstructions.trim() }
-          : {}),
-      });
-      setCreatedBooking(booking);
-    } catch (cause) {
-      setBookingError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not submit your booking request. Please try again.",
-      );
-    } finally {
-      setSubmittingBooking(false);
-    }
+    // "Book This Package" → the payment page, which owns the booking request
+    // form and the Pay Now button used once the event is Completed. The
+    // date/guests already chosen here are carried over as query params.
+    router.push(
+      `/dashboard/customer/checkout?packageId=${encodeURIComponent(pkg.id)}` +
+        `&date=${encodeURIComponent(eventDate)}&guests=${guestCount}`,
+    );
   };
 
   return (
@@ -428,8 +379,7 @@ export function PackageBookingCard({ pkg }: { pkg: PackageDetail }) {
               "mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs",
               feedback.type === "success" &&
                 "border-emerald-500/30 bg-emerald-500/10 text-emerald-200",
-              feedback.type === "error" &&
-                "border-red-500/35 bg-red-950/35 text-red-200",
+              feedback.type === "error" && "border-red-500/35 bg-red-950/35 text-red-200",
               feedback.type === "info" &&
                 "border-white/15 bg-white/[0.05] text-neutral-200",
             )}
@@ -446,206 +396,6 @@ export function PackageBookingCard({ pkg }: { pkg: PackageDetail }) {
           </div>
         )}
       </aside>
-
-      {/* Booking request modal (no payment processing) */}
-      {bookingModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="booking-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
-          onClick={() => !submittingBooking && setBookingModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-lg overflow-hidden rounded-2xl border border-red-500/35 bg-neutral-950 p-6 shadow-[0_30px_70px_-20px_rgba(220,38,38,0.45)]"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
-              <div>
-                <h3
-                  id="booking-modal-title"
-                  className="font-heading text-xl font-semibold text-white"
-                >
-                  {createdBooking ? "Booking Request Sent" : "Confirm Booking Request"}
-                </h3>
-                <p className="mt-1 text-xs text-neutral-400">{pkg.name}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setBookingModalOpen(false)}
-                disabled={submittingBooking}
-                aria-label="Close booking dialog"
-                className="flex size-8 items-center justify-center rounded-lg border border-white/10 text-neutral-400 transition-colors hover:border-red-500 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {createdBooking ? (
-              <div className="mt-5 space-y-4">
-                <div className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-                  <CheckCircle2
-                    className="h-6 w-6 shrink-0 text-emerald-400"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <p className="text-sm font-semibold text-white">
-                      Request received — Ref{" "}
-                      <span className="font-mono text-emerald-300">
-                        {createdBooking.bookingRef}
-                      </span>
-                    </p>
-                    <p className="mt-0.5 text-xs text-neutral-300">
-                      Status: <strong className="text-white">Pending</strong> · No
-                      payment has been charged.
-                    </p>
-                  </div>
-                </div>
-
-                <dl className="grid grid-cols-2 gap-3 rounded-xl border border-white/10 bg-black/50 p-4 text-xs">
-                  <div>
-                    <dt className="text-neutral-400">Event Date</dt>
-                    <dd className="mt-1 font-semibold text-white">
-                      {createdBooking.eventDate}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-neutral-400">Guests</dt>
-                    <dd className="mt-1 font-semibold text-white">
-                      {createdBooking.guestCount} guests
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-neutral-400">Estimated Total</dt>
-                    <dd className="mt-1 font-semibold text-red-400">
-                      {formatCurrency(
-                        createdBooking.totalAmount,
-                        createdBooking.currency,
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-neutral-400">Payment</dt>
-                    <dd className="mt-1 font-semibold text-neutral-200">
-                      Not required yet
-                    </dd>
-                  </div>
-                </dl>
-
-                <button
-                  type="button"
-                  onClick={() => setBookingModalOpen(false)}
-                  className="h-10 w-full rounded-xl bg-red-600 text-sm font-semibold text-white transition-colors hover:bg-red-700"
-                >
-                  Done
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmitBooking} className="mt-5 space-y-4">
-                <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/10 bg-black/60 p-3 text-center text-xs">
-                  <div>
-                    <p className="text-neutral-500">Date</p>
-                    <p className="mt-0.5 font-semibold text-white">{eventDate}</p>
-                  </div>
-                  <div>
-                    <p className="text-neutral-500">Guests</p>
-                    <p className="mt-0.5 font-semibold text-white">{guestCount}</p>
-                  </div>
-                  <div>
-                    <p className="text-neutral-500">Total</p>
-                    <p className="mt-0.5 font-semibold text-red-400">
-                      {formatCurrency(estimatedTotal, pkg.currency)}
-                    </p>
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="booking-location"
-                    className="mb-1.5 block text-xs font-medium text-neutral-300"
-                  >
-                    Event location
-                  </label>
-                  <input
-                    id="booking-location"
-                    type="text"
-                    value={eventLocation}
-                    onChange={(event) => setEventLocation(event.target.value)}
-                    placeholder="e.g. Gulshan Club, Dhaka"
-                    maxLength={200}
-                    className="h-10 w-full rounded-xl border border-white/10 bg-black/80 px-3.5 text-sm text-white placeholder:text-neutral-600 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/25"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="booking-event-type"
-                    className="mb-1.5 block text-xs font-medium text-neutral-300"
-                  >
-                    Event type
-                  </label>
-                  <input
-                    id="booking-event-type"
-                    type="text"
-                    value={eventType}
-                    onChange={(event) => setEventType(event.target.value)}
-                    maxLength={100}
-                    className="h-10 w-full rounded-xl border border-white/10 bg-black/80 px-3.5 text-sm text-white outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/25"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="booking-notes"
-                    className="mb-1.5 block text-xs font-medium text-neutral-300"
-                  >
-                    Special instructions (optional)
-                  </label>
-                  <textarea
-                    id="booking-notes"
-                    rows={3}
-                    value={specialInstructions}
-                    onChange={(event) => setSpecialInstructions(event.target.value)}
-                    placeholder="Dietary preferences, spice levels, venue access notes…"
-                    maxLength={1000}
-                    className="w-full rounded-xl border border-white/10 bg-black/80 px-3.5 py-2.5 text-sm text-white placeholder:text-neutral-600 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/25"
-                  />
-                </div>
-
-                {bookingError && (
-                  <p
-                    role="alert"
-                    className="rounded-xl border border-red-500/35 bg-red-950/35 px-3 py-2 text-xs text-red-200"
-                  >
-                    {bookingError}
-                  </p>
-                )}
-
-                <div className="flex items-center justify-end gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setBookingModalOpen(false)}
-                    disabled={submittingBooking}
-                    className="h-10 rounded-xl border border-white/10 px-4 text-sm font-medium text-neutral-300 transition-colors hover:border-white/25 hover:text-white"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submittingBooking}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-60"
-                  >
-                    {submittingBooking && (
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    )}
-                    Submit Request
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
     </>
   );
 }

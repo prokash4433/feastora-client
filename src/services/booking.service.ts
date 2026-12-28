@@ -16,6 +16,8 @@ export interface BookingCreatedRecord {
   customerName: string;
   customerEmail: string;
   packageId: string;
+  /** Only present on detail reads and enriched manager lists. */
+  managerId?: string;
   packageSnapshot: {
     name: string;
     pricePerPerson: number;
@@ -31,8 +33,14 @@ export interface BookingCreatedRecord {
   specialInstructions?: string;
   totalAmount: number;
   currency: string;
-  bookingStatus: "Pending";
-  paymentStatus: "Unpaid";
+  /** Live lifecycle value from the API (Pending → Confirmed → … → Completed). */
+  bookingStatus: string;
+  /** Server-set only: Unpaid → Paid (webhook) / Refunded. */
+  paymentStatus: string;
+  /** Set when a manager rejected the request (FR-064). */
+  rejectionReason?: string;
+  customerPhone?: string;
+  customerImage?: string | null;
   createdAt: string;
 }
 
@@ -68,6 +76,88 @@ export async function managerBookings(
   if (Array.isArray(data)) return data;
   if (data && typeof data === "object" && Array.isArray(data.items)) return data.items;
   return [];
+}
+
+/** Query params accepted by `GET /bookings/manager` (FR-064). */
+export interface ManagerBookingFilters {
+  status?: string;
+  paymentStatus?: string;
+  /** Free-text search over customer name, email, location and package. */
+  q?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface ManagerBookingsPage {
+  items: BookingCreatedRecord[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+}
+
+/**
+ * Paginated + filtered view of the SAME endpoint — sending `page`/`limit`
+ * switches the API to the `{ items, pagination }` shape (api-documentation
+ * §1.4). The handler always derives `managerId` from the verified JWT, so
+ * the filters can only ever narrow the signed-in manager's own bookings;
+ * they can never widen the result to somebody else's.
+ */
+export async function listManagerBookings(
+  filters: ManagerBookingFilters = {},
+  signal?: AbortSignal,
+): Promise<ManagerBookingsPage> {
+  const sp = new URLSearchParams();
+  sp.set("page", String(filters.page ?? 1));
+  sp.set("limit", String(filters.limit ?? 10));
+  if (filters.status) sp.set("status", filters.status);
+  if (filters.paymentStatus) sp.set("paymentStatus", filters.paymentStatus);
+  if (filters.q?.trim()) sp.set("q", filters.q.trim());
+  if (filters.dateFrom) sp.set("dateFrom", filters.dateFrom);
+  if (filters.dateTo) sp.set("dateTo", filters.dateTo);
+
+  const data = await api.get<ManagerBookingsPage | BookingCreatedRecord[]>(
+    `/bookings/manager?${sp.toString()}`,
+    { auth: true, signal },
+  );
+
+  if (Array.isArray(data)) {
+    // Defensive: an array body still has to yield a valid page object.
+    return {
+      items: data,
+      pagination: {
+        page: filters.page ?? 1,
+        limit: filters.limit ?? 10,
+        total: data.length,
+        totalPages: 1,
+      },
+    };
+  }
+
+  const items = Array.isArray(data?.items) ? data.items : [];
+  return {
+    items,
+    pagination: data?.pagination ?? {
+      page: filters.page ?? 1,
+      limit: filters.limit ?? 10,
+      total: items.length,
+      totalPages: 1,
+    },
+  };
+}
+
+/**
+ * One booking with its full context (FR-064 "view complete details").
+ * The API answers only for the customer, the owning manager or an admin —
+ * anyone else gets 403 from the server, not from the UI.
+ */
+export function getBookingById(
+  id: string,
+  signal?: AbortSignal,
+): Promise<BookingCreatedRecord> {
+  return api.get<BookingCreatedRecord>(`/bookings/${encodeURIComponent(id)}`, {
+    auth: true,
+    signal,
+  });
 }
 
 export function decideBooking(

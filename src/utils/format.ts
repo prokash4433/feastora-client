@@ -11,6 +11,21 @@ export function formatMoney(amount: number, currency: string, locale = "en-US"):
   return new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
 }
 
+/**
+ * Throwing-safe money formatting for rows that render a stored currency
+ * (`booking.currency`, `package.currency`): an unknown or missing ISO code
+ * must not blank out a table cell, so it degrades to a plain grouped amount
+ * with the raw code instead of raising a `RangeError` inside render.
+ */
+export function formatAmount(amount: number, currency?: string, locale = "en-US"): string {
+  const code = (currency ?? "").trim().toUpperCase() || "BDT";
+  try {
+    return new Intl.NumberFormat(locale, { style: "currency", currency: code }).format(amount);
+  } catch {
+    return `${code} ${new Intl.NumberFormat(locale).format(amount)}`;
+  }
+}
+
 /** Grouped integer/decimal formatting for stats and counters. */
 export function formatNumber(value: number, locale = "en-US"): string {
   return new Intl.NumberFormat(locale).format(value);

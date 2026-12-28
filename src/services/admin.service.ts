@@ -100,6 +100,8 @@ export const adminService = {
     page?: number;
     limit?: number;
     search?: string;
+    /** Restrict to one manager's bookings; omitted = every booking. */
+    managerId?: string;
     bookingStatus?: string;
     paymentStatus?: string;
     eventDate?: string;

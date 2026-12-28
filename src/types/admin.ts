@@ -159,25 +159,37 @@ export interface AdminBookingItem {
   managerId: string;
   managerName: string;
   packageName: string;
+  /** Event type as submitted by the customer (FR-075). */
+  eventType: string;
   eventDate: string;
   eventLocation: string;
   guestCount: number;
   totalAmount: number;
+  currency: string;
+  /** Pending | Paid | Failed | Refunded — `Unpaid` maps to Pending. */
   paymentStatus: string;
   bookingStatus: string;
+  /** Server-derived: Completed but not yet Paid (FR-085). */
+  awaitingPayment: boolean;
   reported: boolean;
   reportReason?: string;
+  rejectionReason?: string;
+  adminNotes?: string;
   createdAt: string;
 }
 
 export interface AdminBookingDetail extends Omit<AdminBookingItem, "packageName"> {
+  managerEmail?: string;
   packageSnapshot: Record<string, unknown>;
   specialInstructions?: string;
-  adminNotes?: string;
+  /** Full Stripe payment trail for this booking (FR-075). */
+  transactions: AdminTransactionItem[];
 }
 
 export interface AdminTransactionItem {
   id: string;
+  /** Stable app-level transaction id (FR-083); Stripe ids are secondary. */
+  transactionId?: string;
   bookingId: string;
   customerId: string;
   customerName: string;
@@ -188,6 +200,8 @@ export interface AdminTransactionItem {
   paymentMethod: string;
   status: string;
   stripeTransactionId: string;
+  /** Set once the webhook records a successful capture. */
+  paidAt?: string;
   createdAt: string;
 }
 

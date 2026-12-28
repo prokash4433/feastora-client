@@ -1,8 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+// Generic pager shared with the manager portal — re-exported here so the
+// existing admin imports keep working unchanged.
+export { PaginationBar } from "@/components/ui/pagination-bar";
 
 export function StatCard({
   label,
@@ -55,47 +59,6 @@ export function StatusBadge({ status }: { status: string }) {
     >
       {status}
     </span>
-  );
-}
-
-export function PaginationBar({
-  page,
-  totalPages,
-  total,
-  onPageChange,
-}: {
-  page: number;
-  totalPages: number;
-  total: number;
-  onPageChange: (next: number) => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-xs text-neutral-400">
-      <span>
-        Showing page <strong className="text-white">{page}</strong> of{" "}
-        <strong className="text-white">{totalPages}</strong> ({total} total)
-      </span>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          disabled={page <= 1}
-          onClick={() => onPageChange(page - 1)}
-          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-neutral-200 transition hover:border-red-500/40 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-          Prev
-        </button>
-        <button
-          type="button"
-          disabled={page >= totalPages}
-          onClick={() => onPageChange(page + 1)}
-          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-neutral-200 transition hover:border-red-500/40 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          Next
-          <ChevronRight className="h-3.5 w-3.5" />
-        </button>
-      </div>
-    </div>
   );
 }
 

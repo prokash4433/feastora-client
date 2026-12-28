@@ -7,12 +7,14 @@ import {
   ArrowLeft,
   CheckCircle2,
   CreditCard,
+  Loader2,
   Lock,
   RefreshCw,
   XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { myBookings, type BookingCreatedRecord } from "@/services/booking.service";
+import { createCheckoutSession } from "@/services/payment.service";
 import { getPackageMenuItems } from "@/services/package.service";
 import type { PackageMenuItem } from "@/types/package";
 
@@ -49,6 +51,7 @@ function CustomerBookingDetailsContent() {
   const [error, setError] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [paying, setPaying] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -129,6 +132,24 @@ function CustomerBookingDetailsContent() {
   const amountPaid = isPaid ? booking.totalAmount : 0;
   const amountDue = isPaid ? 0 : booking.totalAmount;
 
+  // Server-priced checkout: the API recomputes the amount from MongoDB and
+  // returns Stripe's hosted URL — the browser never sends a price.
+  const handlePay = async () => {
+    setActionMsg(null);
+    setPaying(true);
+    try {
+      const session = await createCheckoutSession(booking.id);
+      window.location.assign(session.url);
+    } catch (err) {
+      setActionMsg(
+        err instanceof Error
+          ? err.message
+          : "Could not start checkout. Please try again.",
+      );
+      setPaying(false);
+    }
+  };
+
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <Link
@@ -180,7 +201,10 @@ function CustomerBookingDetailsContent() {
           {PROGRESS_STEPS.map((step, index) => {
             const done = index <= activeStep;
             return (
-              <div key={step.label} className="relative flex flex-col items-center text-center">
+              <div
+                key={step.label}
+                className="relative flex flex-col items-center text-center"
+              >
                 {index < PROGRESS_STEPS.length - 1 && (
                   <div
                     aria-hidden="true"
@@ -342,14 +366,15 @@ function CustomerBookingDetailsContent() {
             {canPay ? (
               <button
                 type="button"
-                onClick={() =>
-                  setActionMsg(
-                    "Stripe checkout will open here once payment endpoints are enabled.",
-                  )
-                }
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-xs font-semibold text-white hover:bg-red-500"
+                onClick={handlePay}
+                disabled={paying}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-60"
               >
-                <CreditCard className="h-4 w-4" />
+                {paying ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <CreditCard className="h-4 w-4" />
+                )}
                 Pay Full Amount ({formatBdt(booking.totalAmount)})
               </button>
             ) : isPaid ? (
@@ -393,7 +418,6 @@ function CustomerBookingDetailsContent() {
     </div>
   );
 }
-
 
 export default function CustomerBookingDetailsPage() {
   return (
