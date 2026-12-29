@@ -184,8 +184,8 @@ function CustomerPaymentsContent() {
     return () => controller.abort();
   }, [attempt, load]);
 
-  // Invoice due: the manager accepted the booking (Confirmed → Completed)
-  // and no verified payment has settled it yet.
+  // Invoice due: Pay After Service Completion — the manager marked the
+  // booking Completed and no verified payment has settled it yet.
   const awaitingPayment = bookings.filter(
     (b) =>
       isPayableBookingStatus(b.bookingStatus as string) &&
@@ -247,9 +247,9 @@ function CustomerPaymentsContent() {
       <div>
         <h2 className="font-heading text-2xl font-semibold text-white">Payments</h2>
         <p className="mt-1 text-sm text-neutral-400">
-          Pay the full invoice in one secure Stripe checkout as soon as your Catering
-          Manager accepts the booking. Payment status is confirmed by our server — never
-          by the redirect alone.
+          Pay the full invoice in one secure Stripe checkout once your Catering
+          Manager marks the event Completed. Payment status is confirmed by our
+          server — never by the redirect alone.
         </p>
       </div>
 

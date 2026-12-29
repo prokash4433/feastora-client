@@ -150,8 +150,8 @@ function CustomerBookingDetailsContent() {
 
   const isPending = booking.bookingStatus === "Pending";
   const isPaid = (booking.paymentStatus as string) === "Paid";
-  // The invoice becomes due the moment the manager accepts the booking and
-  // stays open through the event workflow (server enforces the same rule).
+  // Pay After Service Completion: the invoice becomes due only once the
+  // manager marks the booking Completed (server enforces the same rule).
   const canPay =
     isPayableBookingStatus(booking.bookingStatus as string) && !isPaid;
   const activeStep = getStepIndex(booking.bookingStatus);
@@ -372,7 +372,7 @@ function CustomerBookingDetailsContent() {
             <div className="flex items-center justify-between">
               <span className="text-neutral-400">Payment status</span>
               <span className="font-semibold text-white">
-                {isPaid ? "Paid" : canPay ? "Unpaid — due now" : "Awaiting confirmation"}
+                {isPaid ? "Paid" : canPay ? "Unpaid — due now" : "Awaiting completion"}
               </span>
             </div>
             <div className="flex items-center justify-between">
@@ -460,8 +460,8 @@ function CustomerBookingDetailsContent() {
                   Payment locked
                 </button>
                 <p className="text-[11px] leading-relaxed text-neutral-400">
-                  Payment unlocks as soon as your Catering Manager accepts (confirms)
-                  your booking.
+                  Payment unlocks once your Catering Manager marks the event
+                  Completed — nothing is charged before the service is delivered.
                 </p>
               </>
             )}

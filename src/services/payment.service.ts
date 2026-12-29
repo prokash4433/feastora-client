@@ -17,24 +17,19 @@ import { api } from "@/lib/api-client";
 /** Why the Pay button is unavailable for a booking. */
 export type PaymentBlockedReason =
   | "BOOKING_NOT_FOUND"
-  | "BOOKING_NOT_CONFIRMED"
+  | "BOOKING_NOT_COMPLETED"
   | "BOOKING_NOT_ACTIVE"
   | "ALREADY_PAID"
   | null;
 
 /**
  * Booking states in which the invoice is due — mirrors the server rule in
- * `feastora-server/src/config/payment.ts`. Payment unlocks the moment the
- * catering manager accepts the booking (`Confirmed`) and stays open through
- * the event workflow. This list only drives WHAT WE SHOW; the API enforces
+ * `feastora-server/src/config/payment.ts`. **Pay After Service Completion**:
+ * the Pay Now button appears only once the catering manager marks the
+ * booking `Completed`. This list only drives WHAT WE SHOW; the API enforces
  * the same rule independently.
  */
-export const PAYABLE_BOOKING_STATUSES = [
-  "Confirmed",
-  "Preparation",
-  "In Progress",
-  "Completed",
-] as const;
+export const PAYABLE_BOOKING_STATUSES = ["Completed"] as const;
 
 /** Client-side mirror of the server's checkout gate (display decisions only). */
 export function isPayableBookingStatus(status: string): boolean {
@@ -142,9 +137,9 @@ export interface ManagerPaymentsResult {
 }
 
 /**
- * Start the single Stripe transaction for an ACCEPTED booking
- * (`Confirmed` → `Completed`). Only `bookingId` travels — the server owns
- * the amount.
+ * Start the single Stripe transaction for a **Completed** booking (the
+ * manager has delivered the service). Only `bookingId` travels — the server
+ * owns the amount.
  */
 export function createCheckoutSession(
   bookingId: string,

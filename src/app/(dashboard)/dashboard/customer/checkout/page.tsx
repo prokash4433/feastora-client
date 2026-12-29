@@ -40,11 +40,10 @@ function todayIso(): string {
  * Two entry points, one connected flow:
  *  - `?packageId=…`  — "Book This Package": review the server-priced package,
  *    submit the booking request (NO charge — nothing is due before the
- *    manager accepts), then jump to Payments.
- *  - `?bookingId=…`  — an accepted, unpaid booking (`Confirmed` …
- *    `Completed`): show the invoice and the Pay button, which hands off to
- *    Stripe Checkout. The amount is recomputed by the API from MongoDB;
- *    nothing here can set a price.
+ *    service is delivered), then jump to Payments.
+ *  - `?bookingId=…`  — a **Completed**, unpaid booking: show the invoice and
+ *    the Pay Now button, which hands off to Stripe Checkout. The amount is
+ *    recomputed by the API from MongoDB; nothing here can set a price.
  */
 function CheckoutContent() {
   const router = useRouter();
@@ -407,7 +406,7 @@ function CheckoutContent() {
                 <p className="text-center text-[11px] leading-relaxed text-neutral-400">
                   {reason === "BOOKING_NOT_ACTIVE"
                     ? "This booking was rejected or cancelled, so no payment is due."
-                    : "Payment unlocks once your catering manager accepts (confirms) your booking."}
+                    : "Payment unlocks once your catering manager marks the event Completed."}
                 </p>
               </div>
             )}
@@ -447,8 +446,9 @@ function CheckoutContent() {
           </h2>
           <p className="mt-1 text-sm text-neutral-400">
             Review the price, confirm your event details and send the request.{" "}
-            <strong className="text-white">No payment now</strong> — nothing is charged
-            until your Catering Manager accepts the booking.
+            <strong className="text-white">No payment now</strong> — nothing is
+            charged until the service is delivered and your Catering Manager
+            marks the event Completed.
           </p>
         </div>
 
