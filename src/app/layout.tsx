@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Inter, Playfair_Display } from "next/font/google";
+import { NavigationProgressBar } from "@/components/ui/LoadingPrimitives";
 import { AuthProvider } from "@/providers/AuthProvider";
 import "./globals.css";
 
@@ -31,6 +33,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${playfair.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col font-sans">
+        <Suspense fallback={null}>
+          <NavigationProgressBar />
+        </Suspense>
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
