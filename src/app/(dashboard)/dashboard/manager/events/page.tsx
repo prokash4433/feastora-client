@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw, UtensilsCrossed } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import {
   managerBookings,
   updateEventStatus,
@@ -31,6 +32,10 @@ export default function ManagerEventsPage() {
     id: string;
     next: "Preparation" | "In Progress" | "Completed";
   } | null>(null);
+  /** Mirrors `busyId` so a background refresh can never revert a live update. */
+  const busyIdRef = useRef<string | null>(null);
+  /** Keeps event progress in sync with decisions taken in other tabs. */
+  const tick = useAutoRefresh();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -38,6 +43,11 @@ export default function ManagerEventsPage() {
     // error state instead of rendering an empty "no events" list as real data.
     managerBookings(controller.signal)
       .then((data) => {
+        // A status transition is in flight — this snapshot may predate it.
+        if (busyIdRef.current !== null) {
+          setLoading(false);
+          return;
+        }
         setBookings(data);
         setError(null);
         setLoading(false);
@@ -48,7 +58,7 @@ export default function ManagerEventsPage() {
         setLoading(false);
       });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, tick]);
 
   const filtered = bookings.filter((b) => {
     const s = b.bookingStatus as string;
@@ -62,6 +72,7 @@ export default function ManagerEventsPage() {
     next: "Preparation" | "In Progress" | "Completed",
   ) => {
     setBusyId(id);
+    busyIdRef.current = id;
     setActionError(null);
     try {
       const updated = await updateEventStatus(id, next);
@@ -76,6 +87,7 @@ export default function ManagerEventsPage() {
       setFailedAction({ id, next });
     } finally {
       setBusyId(null);
+      busyIdRef.current = null;
     }
   };
 

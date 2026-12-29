@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { BookingBadge } from "@/components/dashboard/BookingBadge";
 import { PaginationBar } from "@/components/ui/pagination-bar";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { useDebounce } from "@/hooks/useDebounce";
 import {
   decideBooking,
@@ -26,14 +27,21 @@ import { formatAmount, formatDate } from "@/utils/format";
 /**
  * `GET /dashboard/manager/bookings` — Manage Booking Requests (FR-064).
  *
- * Exclusively the signed-in Catering Manager's own requests: the endpoint
- * derives `managerId` from the verified JWT, and this page only ever calls
- * the manager-scoped API. Deliberately separate from the admin portal:
- *   - NO platform-wide rows, no manager/payment filters, no status console;
+ * The manager queue is shared: every authorized catering manager sees and
+ * acts on every request, so nothing is hidden just because the package
+ * belongs to somebody else. The endpoint is manager-only on the server
+ * (`booking:read:managed`), and this page only ever calls that scoped API.
+ * Deliberately separate from the admin portal:
+ *   - NO platform-wide admin console, no manager/payment filters, no status
+ *     console (those belong to `/dashboard/admin/bookings`);
  *   - NO price editing, quotations, negotiation or advance-payment actions
  *     (FR-065, FR-082) — the amount is displayed read-only;
  *   - NO payment control of any kind (FR-067) — payment status is not even
  *     rendered here, because a manager can never change it.
+ *
+ * The list refreshes itself (`useAutoRefresh`) so a request submitted by a
+ * customer appears without a manual reload and a decision taken by another
+ * manager converges here.
  */
 
 const STATUS_OPTIONS = [
@@ -87,8 +95,11 @@ export default function ManagerBookingsPage() {
 
   /** Monotonic id so a superseded response can never clobber a newer one. */
   const requestIdRef = useRef(0);
+  /** Mirrors `busyId` so a background refresh can never revert a live action. */
+  const busyIdRef = useRef<string | null>(null);
 
   const debouncedSearch = useDebounce(search, 300);
+  const tick = useAutoRefresh();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -104,6 +115,13 @@ export default function ManagerBookingsPage() {
     )
       .then((res) => {
         if (requestId !== requestIdRef.current) return;
+        // A decision is in flight: this snapshot may predate it, and applying
+        // it would visually revert the row the manager just changed. The next
+        // refresh (≤30s) picks the authoritative state up.
+        if (busyIdRef.current !== null) {
+          setLoading(false);
+          return;
+        }
         setItems(res.items);
         setTotalPages(res.pagination.totalPages);
         setTotal(res.pagination.total);
@@ -117,7 +135,7 @@ export default function ManagerBookingsPage() {
         setLoading(false);
       });
     return () => controller.abort();
-  }, [page, status, debouncedSearch, attempt]);
+  }, [page, status, debouncedSearch, attempt, tick]);
 
   /**
    * Every state change that re-triggers the effect above flips the loading
@@ -139,6 +157,7 @@ export default function ManagerBookingsPage() {
     failureLabel: string,
   ) => {
     setBusyId(id);
+    busyIdRef.current = id;
     setActionError(null);
     try {
       const updated = await run();
@@ -153,6 +172,7 @@ export default function ManagerBookingsPage() {
       setFailedAction({ id, run });
     } finally {
       setBusyId(null);
+      busyIdRef.current = null;
     }
   };
 
@@ -212,9 +232,9 @@ export default function ManagerBookingsPage() {
           Manage Booking Requests
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-neutral-400">
-          Requests submitted by customers for your packages. Accept or reject based on
-          availability, then track the event through to completion. Prices are fixed by your
-          package and cannot be edited here.
+          Every booking request submitted by customers appears here, whichever manager owns the
+          package. Accept or reject based on availability, then track the event through to
+          completion. Prices are fixed by the package and cannot be edited here.
         </p>
       </div>
 
@@ -301,7 +321,7 @@ export default function ManagerBookingsPage() {
           <p className="mt-3 text-sm font-medium text-neutral-300">
             {hasFilters
               ? "No booking requests match your filters."
-              : "No booking requests found for your packages yet."}
+              : "No booking requests yet — new submissions appear here automatically."}
           </p>
           {hasFilters && (
             <button

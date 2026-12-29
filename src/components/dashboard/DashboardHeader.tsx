@@ -34,7 +34,7 @@ function getPageMeta(pathname: string): { title: string; subtitle?: string; brea
     return { title: "Booking Details", subtitle: "Inspect the request, package menu and event workflow", breadcrumb: "Manager / Booking Details" };
   }
   if (pathname.startsWith("/dashboard/manager/bookings")) {
-    return { title: "Manage Booking Requests", subtitle: "Accept, reject and progress requests for your packages", breadcrumb: "Manager / Bookings" };
+    return { title: "Manage Booking Requests", subtitle: "Accept, reject and progress every booking request on the platform", breadcrumb: "Manager / Bookings" };
   }
   if (pathname === "/dashboard/customer") return { title: "Dashboard Overview" };
   if (pathname.startsWith("/dashboard/customer/packages")) return { title: "Explore Catering Packages" };

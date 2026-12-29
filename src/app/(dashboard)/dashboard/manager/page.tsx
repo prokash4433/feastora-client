@@ -14,6 +14,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { listPackages } from "@/services/package.service";
 import { managerBookings, type BookingCreatedRecord } from "@/services/booking.service";
 import type { PackageListItem } from "@/types/package";
@@ -23,11 +25,13 @@ function formatBdt(amount: number): string {
 }
 
 export default function ManagerDashboardPage() {
+  const { user } = useAuth();
   const [packages, setPackages] = useState<PackageListItem[]>([]);
   const [bookings, setBookings] = useState<BookingCreatedRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const tick = useAutoRefresh();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,7 +55,7 @@ export default function ManagerDashboardPage() {
         setLoading(false);
       });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, tick]);
 
   if (loading) {
     return (
@@ -86,6 +90,14 @@ export default function ManagerDashboardPage() {
     );
   }
 
+  // Request and event counts cover the whole shared queue — every manager
+  // sees every request. Money does not: revenue stays scoped to this
+  // manager's own bookings because `revenue:read:own` is a hard RBAC rule and
+  // the payments page is server-scoped the same way. Without the scope a
+  // manager would see other businesses' earnings here.
+  const ownBookings = user?.id
+    ? bookings.filter((b) => b.managerId === user.id)
+    : [];
   const pendingCount = bookings.filter((b) => b.bookingStatus === "Pending").length;
   const confirmedCount = bookings.filter((b) =>
     ["Confirmed", "Preparation", "In Progress"].includes(b.bookingStatus as string),
@@ -93,9 +105,9 @@ export default function ManagerDashboardPage() {
   const completedCount = bookings.filter(
     (b) => (b.bookingStatus as string) === "Completed",
   ).length;
-  const paidBookings = bookings.filter((b) => (b.paymentStatus as string) === "Paid");
+  const paidBookings = ownBookings.filter((b) => (b.paymentStatus as string) === "Paid");
   const totalRevenue = paidBookings.reduce((s, b) => s + (b.totalAmount || 0), 0);
-  const awaitingPayment = bookings.filter(
+  const awaitingPayment = ownBookings.filter(
     (b) =>
       (b.bookingStatus as string) === "Completed" &&
       (b.paymentStatus as string) !== "Paid",

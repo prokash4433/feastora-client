@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { BookingBadge } from "@/components/dashboard/BookingBadge";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import {
   decideBooking,
   getBookingById,
@@ -26,8 +27,10 @@ import type { PackageMenuItem } from "@/types/package";
 import { formatAmount, formatDate, formatDateTime } from "@/utils/format";
 
 /**
- * `/dashboard/manager/bookings/[id]` — complete booking details for the
- * owning manager (FR-064).
+ * `/dashboard/manager/bookings/[id]` — complete booking details for any
+ * manager (FR-064). The queue is shared, so a request can be inspected and
+ * progressed from every manager dashboard, not only the one whose package
+ * was booked.
  *
  * Shows everything the assignment asks for — customer, event, location,
  * guest count, selected package, its FIXED price per person and the
@@ -72,6 +75,11 @@ function ManagerBookingDetailsContent() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Mirrors `busy` so a background refresh can never revert a live action. */
+  const busyRef = useRef(false);
+
+  /** Re-reads the booking so another manager's decision converges here. */
+  const tick = useAutoRefresh();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -79,9 +87,12 @@ function ManagerBookingDetailsContent() {
     // `loading` value), so the effect body itself never triggers a render.
     getBookingById(bookingId, controller.signal)
       .then((record) => {
-        setBooking(record);
+        // An action is in flight — this snapshot may predate it.
+        if (!busyRef.current) {
+          setBooking(record);
+          setError(null);
+        }
         setLoading(false);
-        setError(null);
         if (record.packageId) {
           getPackageMenuItems(record.packageId, undefined, controller.signal)
             .then((res) => setMenuItems(res.items))
@@ -101,7 +112,7 @@ function ManagerBookingDetailsContent() {
       });
 
     return () => controller.abort();
-  }, [bookingId, attempt]);
+  }, [bookingId, attempt, tick]);
 
   const run = async (
     action: () => Promise<BookingCreatedRecord>,
@@ -109,6 +120,7 @@ function ManagerBookingDetailsContent() {
     failureLabel: string,
   ) => {
     setBusy(true);
+    busyRef.current = true;
     setActionError(null);
     setNotice(null);
     try {
@@ -121,6 +133,7 @@ function ManagerBookingDetailsContent() {
       );
     } finally {
       setBusy(false);
+      busyRef.current = false;
     }
   };
 
@@ -144,7 +157,8 @@ function ManagerBookingDetailsContent() {
           {error || "Booking not found"}
         </p>
         <p className="mt-2 text-xs text-neutral-400">
-          You can only open bookings belonging to your own packages.
+          You can open any booking as a manager — this one may have been removed, or the link
+          may be invalid.
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           <Link

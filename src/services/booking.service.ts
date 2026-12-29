@@ -59,7 +59,9 @@ export function myBookings(signal?: AbortSignal): Promise<BookingCreatedRecord[]
 }
 
 /**
- * Booking requests for the signed-in manager's packages (FR-064).
+ * Booking requests for the manager queue (FR-064) — shared by every
+ * authorized manager, so a request is never hidden from a dashboard just
+ * because another manager owns the package.
  *
  * The endpoint answers with a plain array when no pagination is requested
  * (the dashboard pages' contract) and with `{ items, pagination }` when
@@ -98,9 +100,10 @@ export interface ManagerBookingsPage {
 /**
  * Paginated + filtered view of the SAME endpoint — sending `page`/`limit`
  * switches the API to the `{ items, pagination }` shape (api-documentation
- * §1.4). The handler always derives `managerId` from the verified JWT, so
- * the filters can only ever narrow the signed-in manager's own bookings;
- * they can never widen the result to somebody else's.
+ * §1.4). Access is enforced by the manager-only `booking:read:managed`
+ * capability; the filters only ever narrow the shared queue (status,
+ * payment status, free text, date range) and never widen it past what a
+ * signed-in manager is allowed to see.
  */
 export async function listManagerBookings(
   filters: ManagerBookingFilters = {},
@@ -147,8 +150,9 @@ export async function listManagerBookings(
 
 /**
  * One booking with its full context (FR-064 "view complete details").
- * The API answers only for the customer, the owning manager or an admin —
- * anyone else gets 403 from the server, not from the UI.
+ * The API answers for any manager (shared queue), the customer who
+ * submitted it, or an admin — anyone else gets 403 from the server, not
+ * from the UI.
  */
 export function getBookingById(
   id: string,
