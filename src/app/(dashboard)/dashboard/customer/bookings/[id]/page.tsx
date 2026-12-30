@@ -24,6 +24,7 @@ import {
 import { PaymentReceipt } from "@/components/payment/PaymentReceipt";
 import { getPackageMenuItems } from "@/services/package.service";
 import type { PackageMenuItem } from "@/types/package";
+import Image from "next/image";
 
 function formatBdt(amount: number): string {
   return `${amount.toLocaleString("en-US")} BDT`;
@@ -191,7 +192,7 @@ function CustomerBookingDetailsContent() {
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-500/25 bg-gradient-to-r from-neutral-950 via-neutral-950 to-red-900/75 p-6 shadow-[0_20px_50px_-24px_rgba(220,38,38,0.45)]">
         <div className="flex items-center gap-4">
           {booking.packageSnapshot?.image && (
-            <img
+            <Image
               src={booking.packageSnapshot.image}
               alt={booking.packageSnapshot.name}
               width={64}

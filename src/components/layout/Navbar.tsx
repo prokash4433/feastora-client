@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { ChefHat, ChevronDown, LayoutDashboard, LogOut, Menu, X } from "lucide-react";
+import { ChefHat, ChevronDown, LayoutDashboard, LogOut, Menu, Search, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { AUTH_ROUTES, DASHBOARD_ROUTES, NAV_LINKS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -130,6 +130,7 @@ export function Navbar() {
   const isAuthenticated = status === "authenticated" && user !== null;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Close the profile dropdown on outside click or Escape.
@@ -152,6 +153,13 @@ export function Navbar() {
   }, [menuOpen]);
 
   const closeMobile = () => setMobileOpen(false);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    closeMobile();
+    router.push(q ? `/packages?q=${encodeURIComponent(q)}` : "/packages");
+  };
 
   /**
    * Secure logout (FR-016): Better Auth revokes the session and clears the
@@ -226,11 +234,25 @@ export function Navbar() {
         </Link>
 
         {/* Primary navigation — desktop */}
-        <nav className="hidden items-center gap-6 md:flex lg:gap-8" aria-label="Primary">
+        <nav className="hidden items-center gap-5 md:flex lg:gap-7" aria-label="Primary">
           {NAV_LINKS.map((link) => (
             <NavLink key={link.href} href={link.href} label={link.label} variant="bar" />
           ))}
+          <NavLink href="/dashboard" label="Dashboard" variant="bar" />
         </nav>
+
+        {/* Search bar — desktop */}
+        <form onSubmit={handleSearch} className="relative hidden lg:block">
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-neutral-400" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search packages..."
+            aria-label="Search catering packages"
+            className="w-48 rounded-xl border border-white/15 bg-neutral-950 py-2 pl-9 pr-3 text-xs text-white placeholder:text-neutral-500 transition-all focus:w-60 focus:border-red-500 focus:outline-none"
+          />
+        </form>
 
         {/* Actions — desktop */}
         <div className="hidden items-center gap-3 md:flex">
@@ -334,6 +356,17 @@ export function Navbar() {
       {mobileOpen && (
         <div className="border-t border-white/10 bg-black md:hidden">
           <nav className="flex flex-col gap-1 px-4 py-4 sm:px-6" aria-label="Mobile">
+            <form onSubmit={handleSearch} className="relative mb-3">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-neutral-400" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search catering packages..."
+                aria-label="Search catering packages"
+                className="w-full rounded-xl border border-white/15 bg-neutral-950 py-2 pl-9 pr-3 text-sm text-white placeholder:text-neutral-500 focus:border-red-500 focus:outline-none"
+              />
+            </form>
             {NAV_LINKS.map((link) => (
               <NavLink
                 key={link.href}
@@ -343,6 +376,12 @@ export function Navbar() {
                 onClick={closeMobile}
               />
             ))}
+            <NavLink
+              href="/dashboard"
+              label="Dashboard"
+              variant="row"
+              onClick={closeMobile}
+            />
             <div className="mt-3 flex flex-col gap-2 border-t border-white/10 pt-4">
               {isAuthenticated && user ? (
                 <>
