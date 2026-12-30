@@ -30,8 +30,15 @@ export const adminService = {
   // Dashboard
   getStats: (range: DateRange = "30d", signal?: AbortSignal) =>
     api.get<AdminDashboardStats>(`/admin/dashboard/stats${qs({ range })}`, { auth: true, signal }),
-  getRevenue: (range: DateRange = "30d", signal?: AbortSignal) =>
-    api.get<RevenueAnalytics>(`/admin/dashboard/revenue${qs({ range })}`, { auth: true, signal }),
+  getRevenue: (
+    range: DateRange = "30d",
+    signal?: AbortSignal,
+    granularity: "daily" | "weekly" | "monthly" = "monthly",
+  ) =>
+    api.get<RevenueAnalytics>(`/admin/dashboard/revenue${qs({ range, granularity })}`, {
+      auth: true,
+      signal,
+    }),
   getBookingsAnalytics: (range: DateRange = "30d", signal?: AbortSignal) =>
     api.get<BookingAnalytics>(`/admin/dashboard/bookings${qs({ range })}`, { auth: true, signal }),
   getUserGrowth: (range: DateRange = "30d", signal?: AbortSignal) =>
