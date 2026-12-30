@@ -16,9 +16,8 @@ import {
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
-import { listPackages } from "@/services/package.service";
+import { listManagerPackages, type ManagerPackage } from "@/services/package.service";
 import { managerBookings, type BookingCreatedRecord } from "@/services/booking.service";
-import type { PackageListItem } from "@/types/package";
 
 function formatBdt(amount: number): string {
   return `৳${amount.toLocaleString("en-US")}`;
@@ -26,7 +25,7 @@ function formatBdt(amount: number): string {
 
 export default function ManagerDashboardPage() {
   const { user } = useAuth();
-  const [packages, setPackages] = useState<PackageListItem[]>([]);
+  const [packages, setPackages] = useState<ManagerPackage[]>([]);
   const [bookings, setBookings] = useState<BookingCreatedRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +35,9 @@ export default function ManagerDashboardPage() {
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      listPackages({ limit: 50 }, controller.signal),
+      // Own packages only: the stat and every "edit" link below must point at
+      // packages this manager actually owns (FR-063).
+      listManagerPackages({ limit: 50 }, controller.signal),
       // No `.catch(() => [])` here on purpose: a failed request must surface
       // in the error state below instead of silently rendering zeroed stats.
       managerBookings(controller.signal),
@@ -62,7 +63,10 @@ export default function ManagerDashboardPage() {
       <div className="mx-auto w-full max-w-7xl animate-pulse space-y-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="h-28 rounded-2xl border border-white/10 bg-neutral-950" />
+            <div
+              key={i}
+              className="h-28 rounded-2xl border border-white/10 bg-neutral-950"
+            />
           ))}
         </div>
         <div className="h-72 rounded-2xl border border-white/10 bg-neutral-950" />
@@ -95,9 +99,7 @@ export default function ManagerDashboardPage() {
   // manager's own bookings because `revenue:read:own` is a hard RBAC rule and
   // the payments page is server-scoped the same way. Without the scope a
   // manager would see other businesses' earnings here.
-  const ownBookings = user?.id
-    ? bookings.filter((b) => b.managerId === user.id)
-    : [];
+  const ownBookings = user?.id ? bookings.filter((b) => b.managerId === user.id) : [];
   const pendingCount = bookings.filter((b) => b.bookingStatus === "Pending").length;
   const confirmedCount = bookings.filter((b) =>
     ["Confirmed", "Preparation", "In Progress"].includes(b.bookingStatus as string),
@@ -114,12 +116,42 @@ export default function ManagerDashboardPage() {
   ).length;
 
   const statCards = [
-    { label: "Total Catering Packages", value: packages.length, icon: Package, accent: "text-white" },
-    { label: "Total Booking Requests", value: pendingCount, icon: CalendarCheck, accent: "text-amber-400" },
-    { label: "Confirmed Bookings", value: confirmedCount, icon: Clock, accent: "text-sky-400" },
-    { label: "Completed Events", value: completedCount, icon: CheckCircle2, accent: "text-emerald-400" },
-    { label: "Total Revenue", value: formatBdt(totalRevenue), icon: TrendingUp, accent: "text-red-400" },
-    { label: "Awaiting Payment", value: awaitingPayment, icon: CreditCard, accent: "text-amber-300" },
+    {
+      label: "Total Catering Packages",
+      value: packages.length,
+      icon: Package,
+      accent: "text-white",
+    },
+    {
+      label: "Total Booking Requests",
+      value: pendingCount,
+      icon: CalendarCheck,
+      accent: "text-amber-400",
+    },
+    {
+      label: "Confirmed Bookings",
+      value: confirmedCount,
+      icon: Clock,
+      accent: "text-sky-400",
+    },
+    {
+      label: "Completed Events",
+      value: completedCount,
+      icon: CheckCircle2,
+      accent: "text-emerald-400",
+    },
+    {
+      label: "Total Revenue",
+      value: formatBdt(totalRevenue),
+      icon: TrendingUp,
+      accent: "text-red-400",
+    },
+    {
+      label: "Awaiting Payment",
+      value: awaitingPayment,
+      icon: CreditCard,
+      accent: "text-amber-300",
+    },
   ];
 
   const popularPackages = packages.slice(0, 4);
@@ -158,7 +190,12 @@ export default function ManagerDashboardPage() {
                 <p className="text-xs font-medium text-neutral-400">{card.label}</p>
                 <Icon className="h-4 w-4 text-red-500" aria-hidden="true" />
               </div>
-              <p className={cn("mt-3 font-heading text-2xl font-bold tabular-nums", card.accent)}>
+              <p
+                className={cn(
+                  "mt-3 font-heading text-2xl font-bold tabular-nums",
+                  card.accent,
+                )}
+              >
                 {card.value}
               </p>
             </div>
@@ -232,7 +269,8 @@ export default function ManagerDashboardPage() {
                       {b.packageSnapshot?.name} — {b.customerName}
                     </p>
                     <p className="text-xs text-neutral-400">
-                      {b.customerEmail} · {b.guestCount} guests · {b.eventDate.slice(0, 10)}
+                      {b.customerEmail} · {b.guestCount} guests ·{" "}
+                      {b.eventDate.slice(0, 10)}
                     </p>
                   </div>
                   <span className="rounded-full border border-red-500/30 bg-red-600/15 px-2.5 py-0.5 text-xs font-semibold text-red-300">
@@ -272,18 +310,18 @@ export default function ManagerDashboardPage() {
                 className="group overflow-hidden rounded-xl border border-white/10 bg-black/60 transition-all hover:border-red-500/40"
               >
                 <div className="h-32 w-full overflow-hidden bg-neutral-900">
-                  {pkg.image && (
+                  {(pkg.imageUrl ?? pkg.images[0]) && (
                     <img
-                      src={pkg.image}
-                      alt={pkg.name}
+                      src={(pkg.imageUrl ?? pkg.images[0]) as string}
+                      alt={pkg.title}
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   )}
                 </div>
                 <div className="p-3.5">
-                  <p className="truncate text-sm font-semibold text-white">{pkg.name}</p>
+                  <p className="truncate text-sm font-semibold text-white">{pkg.title}</p>
                   <p className="mt-1 text-xs font-semibold text-red-400 tabular-nums">
-                    {formatBdt(pkg.pricePerPerson)} / guest
+                    {formatBdt(pkg.pricePerGuest)} / guest
                   </p>
                 </div>
               </Link>
