@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Inter, Playfair_Display } from "next/font/google";
 import { NavigationProgressBar } from "@/components/ui/LoadingPrimitives";
+import { CaterProAssistant } from "@/components/ai/CaterProAssistant";
 import { AuthProvider } from "@/providers/AuthProvider";
 import "./globals.css";
 
@@ -36,7 +37,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <NavigationProgressBar />
         </Suspense>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          {children}
+          {/* Floating CaterPro Assistant (FR-090) — available on every route. */}
+          <CaterProAssistant />
+        </AuthProvider>
       </body>
     </html>
   );
