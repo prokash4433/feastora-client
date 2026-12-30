@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Bell, CheckCheck, Menu } from "lucide-react";
+import { Bell, CheckCheck, Menu, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/lib/api-client";
 import { DASHBOARD_ROUTES } from "@/lib/constants";
@@ -221,52 +221,89 @@ export function DashboardHeader() {
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-white/10 bg-neutral-950 p-3 shadow-2xl">
-                <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs font-semibold text-white">Notifications</span>
-                  {unreadCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={markAllRead}
-                      className="inline-flex items-center gap-1 text-[11px] text-red-400 hover:text-red-300"
-                    >
-                      <CheckCheck className="h-3 w-3" />
-                      Mark all read
-                    </button>
-                  )}
-                </div>
-                <div className="max-h-72 space-y-1.5 overflow-y-auto">
-                  {notifications.length === 0 ? (
-                    <p className="py-4 text-center text-xs text-neutral-500">
-                      No recent notifications.
-                    </p>
-                  ) : (
-                    notifications.map((n) => {
-                      const unread = !readIds.includes(n.id);
-                      return (
-                        <Link
-                          key={n.id}
-                          href={n.href}
-                          onClick={() => {
-                            markAsRead(n.id);
-                            setNotifOpen(false);
-                          }}
-                          className={`block rounded-xl border p-2.5 text-xs transition ${
-                            unread
-                              ? "border-red-500/30 bg-red-500/10 text-white"
-                              : "border-white/5 bg-white/[0.02] text-neutral-400 hover:bg-white/[0.04]"
-                          }`}
+              <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm">
+                <aside
+                  aria-label="Notifications drawer"
+                  className="flex h-full w-full max-w-md flex-col border-l border-white/10 bg-neutral-950 shadow-2xl"
+                >
+                  <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+                    <div className="flex items-center gap-2.5">
+                      <Bell className="h-4 w-4 text-red-400" />
+                      <h2 className="font-heading text-base font-semibold text-white">
+                        Notifications
+                      </h2>
+                      {unreadCount > 0 && (
+                        <span className="rounded-full bg-red-600/20 px-2 py-0.5 text-[11px] font-semibold text-red-300">
+                          {unreadCount} unread
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllRead}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-red-400 hover:text-red-300"
                         >
-                          <p className="font-semibold text-white">{n.title}</p>
-                          <p className="mt-0.5 text-[11px] text-neutral-400">{n.subtitle}</p>
-                          {n.time && (
-                            <p className="mt-1 text-[10px] text-neutral-500">{n.time}</p>
-                          )}
-                        </Link>
-                      );
-                    })
-                  )}
-                </div>
+                          <CheckCheck className="h-3.5 w-3.5" />
+                          Mark all read
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setNotifOpen(false)}
+                        aria-label="Close notifications"
+                        className="rounded-lg p-1.5 text-neutral-400 hover:bg-white/5 hover:text-white"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
+                    {notifications.length === 0 ? (
+                      <div className="flex h-full flex-col items-center justify-center py-12 text-center">
+                        <Bell className="h-8 w-8 text-neutral-600" />
+                        <p className="mt-3 text-sm font-medium text-neutral-300">
+                          You&apos;re all caught up
+                        </p>
+                        <p className="mt-1 text-xs text-neutral-500">
+                          Booking updates, quotations, and payment confirmations will appear here.
+                        </p>
+                      </div>
+                    ) : (
+                      notifications.map((n) => {
+                        const unread = !readIds.includes(n.id);
+                        return (
+                          <Link
+                            key={n.id}
+                            href={n.href}
+                            onClick={() => {
+                              markAsRead(n.id);
+                              setNotifOpen(false);
+                            }}
+                            className={`block rounded-2xl border p-3.5 text-xs transition ${
+                              unread
+                                ? "border-red-500/35 bg-red-500/10 text-white"
+                                : "border-white/10 bg-white/[0.02] text-neutral-400 hover:bg-white/[0.04]"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="font-semibold text-white">{n.title}</p>
+                              {unread && (
+                                <span className="mt-1 size-2 shrink-0 rounded-full bg-red-500" />
+                              )}
+                            </div>
+                            <p className="mt-1 text-xs text-neutral-300">{n.subtitle}</p>
+                            {n.time && (
+                              <p className="mt-2 text-[11px] text-neutral-500">{n.time}</p>
+                            )}
+                          </Link>
+                        );
+                      })
+                    )}
+                  </div>
+                </aside>
               </div>
             )}
           </div>

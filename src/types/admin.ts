@@ -54,6 +54,7 @@ export interface RecentActivities {
     id: string;
     name: string;
     email: string;
+    image?: string | null;
     status: string;
     createdAt: string;
   }>;
@@ -62,6 +63,7 @@ export interface RecentActivities {
     name: string;
     category: string;
     pricePerPerson: number;
+    image?: string | null;
     createdAt: string;
   }>;
   recentBookings: Array<{
@@ -70,6 +72,7 @@ export interface RecentActivities {
     customerName: string;
     totalAmount: number;
     bookingStatus: string;
+    packageImage?: string | null;
     createdAt: string;
   }>;
   recentTransactions: Array<{

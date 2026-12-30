@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Edit2, Plus, Search, Trash2 } from "lucide-react";
+import { MediaThumbnail } from "@/components/ui/MediaThumbnails";
 import {
   ConfirmModal,
   Modal,
@@ -166,7 +167,12 @@ export default function AdminCategoriesPage() {
             ) : (
               items.map((c) => (
                 <tr key={c.id} className="hover:bg-white/[0.02]">
-                  <td className="py-3 pr-4 font-medium text-white">{c.name}</td>
+                  <td className="py-3 pr-4">
+                    <div className="flex items-center gap-3">
+                      <MediaThumbnail src={c.image} alt={c.name} />
+                      <span className="font-medium text-white">{c.name}</span>
+                    </div>
+                  </td>
                   <td className="max-w-xs truncate py-3 pr-4 text-xs text-neutral-400">
                     {c.description || "—"}
                   </td>

@@ -27,6 +27,7 @@ import {
   Users,
 } from "lucide-react";
 import { StatCard, StatusBadge } from "@/components/admin/AdminPrimitives";
+import { MediaThumbnail, UserAvatar } from "@/components/ui/MediaThumbnails";
 import { adminService } from "@/services/admin.service";
 import type {
   AdminDashboardStats,
@@ -325,9 +326,12 @@ export default function AdminDashboardPage() {
                   key={c.id}
                   className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2"
                 >
-                  <div>
-                    <p className="text-sm font-medium text-white">{c.name}</p>
-                    <p className="text-xs text-neutral-400">{c.email}</p>
+                  <div className="flex items-center gap-3">
+                    <UserAvatar src={c.image} name={c.name} />
+                    <div>
+                      <p className="text-sm font-medium text-white">{c.name}</p>
+                      <p className="text-xs text-neutral-400">{c.email}</p>
+                    </div>
                   </div>
                   <StatusBadge status={c.status} />
                 </div>
@@ -349,9 +353,12 @@ export default function AdminDashboardPage() {
                   key={p.id}
                   className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2"
                 >
-                  <div>
-                    <p className="text-sm font-medium text-white">{p.name}</p>
-                    <p className="text-xs text-neutral-400">{p.category}</p>
+                  <div className="flex items-center gap-3">
+                    <MediaThumbnail src={p.image} alt={p.name} />
+                    <div>
+                      <p className="text-sm font-medium text-white">{p.name}</p>
+                      <p className="text-xs text-neutral-400">{p.category}</p>
+                    </div>
                   </div>
                   <span className="text-xs font-semibold text-emerald-400">
                     ${p.pricePerPerson}/person
@@ -375,11 +382,14 @@ export default function AdminDashboardPage() {
                   key={b.id}
                   className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2"
                 >
-                  <div>
-                    <p className="text-sm font-medium text-white">
-                      {b.bookingRef} · {b.customerName}
-                    </p>
-                    <p className="text-xs text-neutral-400">${b.totalAmount.toLocaleString()}</p>
+                  <div className="flex items-center gap-3">
+                    <MediaThumbnail src={b.packageImage} alt={b.bookingRef} />
+                    <div>
+                      <p className="text-sm font-medium text-white">
+                        {b.bookingRef} · {b.customerName}
+                      </p>
+                      <p className="text-xs text-neutral-400">${b.totalAmount.toLocaleString()}</p>
+                    </div>
                   </div>
                   <StatusBadge status={b.bookingStatus} />
                 </div>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Eye, Plus, Search, ShieldCheck, Trash2, Edit2 } from "lucide-react";
+import { UserAvatar } from "@/components/ui/MediaThumbnails";
 import {
   ConfirmModal,
   Modal,
@@ -201,8 +202,13 @@ export default function AdminManagersPage() {
               items.map((m) => (
                 <tr key={m.id} className="hover:bg-white/[0.02]">
                   <td className="py-3 pr-4">
-                    <p className="font-medium text-white">{m.name}</p>
-                    <p className="text-xs text-neutral-400">{m.email}</p>
+                    <div className="flex items-center gap-3">
+                      <UserAvatar src={m.image} name={m.name} />
+                      <div>
+                        <p className="font-medium text-white">{m.name}</p>
+                        <p className="text-xs text-neutral-400">{m.email}</p>
+                      </div>
+                    </div>
                   </td>
                   <td className="py-3 pr-4 text-neutral-300">
                     {m.businessProfile?.businessName || "—"}
