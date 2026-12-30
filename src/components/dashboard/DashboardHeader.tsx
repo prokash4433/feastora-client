@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Menu } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bell, CheckCheck, Menu } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { api } from "@/lib/api-client";
 import { DASHBOARD_ROUTES } from "@/lib/constants";
 import { getProfile } from "@/services/user.service";
 
@@ -45,11 +46,23 @@ function getPageMeta(pathname: string): { title: string; subtitle?: string; brea
   return { title: "Dashboard" };
 }
 
+interface NotificationItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  href: string;
+  time: string;
+}
+
 export function DashboardHeader() {
   const pathname = usePathname();
   const { user } = useAuth();
   const [profileName, setProfileName] = useState<string | null>(null);
   const [profileImage, setProfileImage] = useState<string | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [readIds, setReadIds] = useState<string[]>([]);
+  const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -74,6 +87,87 @@ export function DashboardHeader() {
       window.removeEventListener("feastora:profile-updated", handleUpdated);
     };
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    try {
+      const saved = localStorage.getItem(`feastora:read-notifs:${user.id}`);
+      if (saved) setReadIds(JSON.parse(saved) as string[]);
+    } catch {
+      // ignore
+    }
+
+    const role = user.role ?? "customer";
+    const endpoint =
+      role === "admin"
+        ? "/admin/bookings?limit=5"
+        : role === "manager"
+          ? "/bookings/manager?limit=5"
+          : "/bookings/customer?limit=5";
+    const baseHref =
+      role === "admin"
+        ? "/dashboard/admin/bookings"
+        : role === "manager"
+          ? "/dashboard/manager/bookings"
+          : "/dashboard/customer/bookings";
+
+    const controller = new AbortController();
+    api
+      .get<{ items?: Array<Record<string, unknown>> }>(endpoint, {
+        auth: true,
+        signal: controller.signal,
+      })
+      .then((res) => {
+        const list = res?.items ?? [];
+        setNotifications(
+          list.slice(0, 5).map((b) => ({
+            id: String(b.id ?? b._id ?? ""),
+            title: `Booking ${String(b.bookingRef ?? "")} · ${String(b.bookingStatus ?? "Pending")}`,
+            subtitle: `${String(b.customerName ?? "Event")} · $${Number(b.totalAmount ?? 0).toLocaleString()}`,
+            href: baseHref,
+            time: b.createdAt ? new Date(String(b.createdAt)).toLocaleDateString() : "",
+          })),
+        );
+      })
+      .catch(() => setNotifications([]));
+
+    return () => controller.abort();
+  }, [user?.id, user?.role]);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [notifOpen]);
+
+  const unreadCount = notifications.filter((n) => !readIds.includes(n.id)).length;
+
+  const markAsRead = (id: string) => {
+    if (!user?.id || readIds.includes(id)) return;
+    const next = [...readIds, id];
+    setReadIds(next);
+    try {
+      localStorage.setItem(`feastora:read-notifs:${user.id}`, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const markAllRead = () => {
+    if (!user?.id) return;
+    const next = notifications.map((n) => n.id);
+    setReadIds(next);
+    try {
+      localStorage.setItem(`feastora:read-notifs:${user.id}`, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
 
   const { title, subtitle, breadcrumb } = getPageMeta(pathname);
   const displayName = profileName || user?.name || "Customer";
@@ -111,6 +205,72 @@ export function DashboardHeader() {
         </div>
 
         <div className="flex items-center gap-3 sm:gap-4">
+          <div className="relative" ref={notifRef}>
+            <button
+              type="button"
+              onClick={() => setNotifOpen((o) => !o)}
+              aria-label="Notifications"
+              className="relative flex size-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-neutral-300 transition hover:border-red-500/40 hover:text-white"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            {notifOpen && (
+              <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-white/10 bg-neutral-950 p-3 shadow-2xl">
+                <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-2">
+                  <span className="text-xs font-semibold text-white">Notifications</span>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllRead}
+                      className="inline-flex items-center gap-1 text-[11px] text-red-400 hover:text-red-300"
+                    >
+                      <CheckCheck className="h-3 w-3" />
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-72 space-y-1.5 overflow-y-auto">
+                  {notifications.length === 0 ? (
+                    <p className="py-4 text-center text-xs text-neutral-500">
+                      No recent notifications.
+                    </p>
+                  ) : (
+                    notifications.map((n) => {
+                      const unread = !readIds.includes(n.id);
+                      return (
+                        <Link
+                          key={n.id}
+                          href={n.href}
+                          onClick={() => {
+                            markAsRead(n.id);
+                            setNotifOpen(false);
+                          }}
+                          className={`block rounded-xl border p-2.5 text-xs transition ${
+                            unread
+                              ? "border-red-500/30 bg-red-500/10 text-white"
+                              : "border-white/5 bg-white/[0.02] text-neutral-400 hover:bg-white/[0.04]"
+                          }`}
+                        >
+                          <p className="font-semibold text-white">{n.title}</p>
+                          <p className="mt-0.5 text-[11px] text-neutral-400">{n.subtitle}</p>
+                          {n.time && (
+                            <p className="mt-1 text-[10px] text-neutral-500">{n.time}</p>
+                          )}
+                        </Link>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
           <Link
             href={profileHref}
             className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-1.5 transition-colors hover:border-red-500/40"
