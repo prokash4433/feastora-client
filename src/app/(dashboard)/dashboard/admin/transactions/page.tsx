@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Clock, DollarSign, Eye, RotateCcw, Search, XCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertCircle, Clock, DollarSign, Eye, Search } from "lucide-react";
 import {
   Modal,
   PaginationBar,
@@ -24,28 +24,34 @@ export default function AdminTransactionsPage() {
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<AdminTransactionItem | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [listRes, sumRes] = await Promise.all([
-        adminService.listTransactions({ page, limit: 10, search, status, paymentMethod }),
-        adminService.getTransactionsSummary(),
-      ]);
-      setItems(listRes.items);
-      setTotalPages(listRes.pagination.totalPages);
-      setTotal(listRes.pagination.total);
-      setSummary(sumRes);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load transactions");
-    } finally {
-      setLoading(false);
-    }
-  }, [page, search, status, paymentMethod]);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+
+    async function fetchTransactions() {
+      try {
+        const [listRes, sumRes] = await Promise.all([
+          adminService.listTransactions({ page, limit: 10, search, status, paymentMethod }),
+          adminService.getTransactionsSummary(),
+        ]);
+        if (!active) return;
+        setItems(listRes.items);
+        setTotalPages(listRes.pagination.totalPages);
+        setTotal(listRes.pagination.total);
+        setSummary(sumRes);
+        setError(null);
+      } catch (err: unknown) {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Failed to load transactions");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void fetchTransactions();
+    return () => {
+      active = false;
+    };
+  }, [page, search, status, paymentMethod]);
 
   return (
     <div className="space-y-6">
@@ -70,26 +76,28 @@ export default function AdminTransactionsPage() {
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative w-full sm:w-64">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-neutral-400" />
           <input
             value={search}
             onChange={(e) => {
+              setLoading(true);
               setPage(1);
               setSearch(e.target.value);
             }}
             placeholder="Search Stripe ID or customer..."
-            className="w-64 rounded-xl border border-white/10 bg-neutral-950 py-2 pl-9 pr-3 text-sm text-white placeholder:text-neutral-500"
+            className="w-full rounded-xl border border-white/10 bg-neutral-950 py-2 pl-9 pr-3 text-sm text-white placeholder:text-neutral-500"
           />
         </div>
         <select
           value={status}
           onChange={(e) => {
+            setLoading(true);
             setPage(1);
             setStatus(e.target.value);
           }}
-          className="rounded-xl border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-white"
+          className="w-full rounded-xl border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-white sm:w-auto"
         >
           <option value="all">All Statuses</option>
           <option value="succeeded">Successful</option>
@@ -100,10 +108,11 @@ export default function AdminTransactionsPage() {
         <select
           value={paymentMethod}
           onChange={(e) => {
+            setLoading(true);
             setPage(1);
             setPaymentMethod(e.target.value);
           }}
-          className="rounded-xl border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-white"
+          className="w-full rounded-xl border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-white sm:w-auto"
         >
           <option value="all">All Methods</option>
           <option value="stripe">Stripe</option>
@@ -168,6 +177,7 @@ export default function AdminTransactionsPage() {
                     <button
                       type="button"
                       onClick={() => setDetail(t)}
+                      aria-label="View transaction details"
                       className="rounded-lg border border-white/10 p-1.5 text-neutral-300 hover:border-red-500/40"
                     >
                       <Eye className="h-3.5 w-3.5" />
@@ -178,7 +188,15 @@ export default function AdminTransactionsPage() {
             )}
           </tbody>
         </table>
-        <PaginationBar page={page} totalPages={totalPages} total={total} onPageChange={setPage} />
+        <PaginationBar
+          page={page}
+          totalPages={totalPages}
+          total={total}
+          onPageChange={(nextPage) => {
+            setLoading(true);
+            setPage(nextPage);
+          }}
+        />
       </div>
 
       <Modal
@@ -189,14 +207,14 @@ export default function AdminTransactionsPage() {
         {detail && (
           <div className="space-y-3 text-sm">
             <div className="grid gap-2 rounded-xl border border-white/10 bg-white/[0.02] p-4 sm:grid-cols-2">
-              <p><span className="text-neutral-400">Transaction ID:</span> {detail.id}</p>
-              <p><span className="text-neutral-400">Booking ID:</span> {detail.bookingId || "—"}</p>
+              <p className="break-all"><span className="text-neutral-400">Transaction ID:</span> {detail.id}</p>
+              <p className="break-all"><span className="text-neutral-400">Booking ID:</span> {detail.bookingId || "—"}</p>
               <p><span className="text-neutral-400">Customer:</span> {detail.customerName}</p>
               <p><span className="text-neutral-400">Manager:</span> {detail.managerName}</p>
               <p><span className="text-neutral-400">Amount:</span> ${detail.amount.toLocaleString()} {detail.currency}</p>
               <p><span className="text-neutral-400">Method:</span> {detail.paymentMethod}</p>
               <p><span className="text-neutral-400">Status:</span> <StatusBadge status={detail.status} /></p>
-              <p><span className="text-neutral-400">Stripe ID:</span> {detail.stripeTransactionId || "—"}</p>
+              <p className="break-all"><span className="text-neutral-400">Stripe ID:</span> {detail.stripeTransactionId || "—"}</p>
             </div>
             <p className="text-xs text-neutral-400">
               Note: Feastora uses a Pay After Service Completion model. Payment statuses are verified exclusively via server-side Stripe webhooks.

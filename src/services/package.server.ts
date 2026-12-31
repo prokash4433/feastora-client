@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { getAuth } from "@/lib/auth-server";
 import { env } from "@/lib/env";
 import {
   buildPackageQueryString,
@@ -35,14 +37,37 @@ function getServerApiBaseUrl(): string {
   return (internalUrl || env.NEXT_PUBLIC_API_BASE_URL).replace(/\/+$/, "");
 }
 
-async function serverGet<T>(path: string): Promise<T> {
+async function getServerAuthToken(): Promise<string | null> {
+  try {
+    const auth = await getAuth();
+    const result = await auth.api.getToken({ headers: await headers() });
+    return result?.token ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function serverGet<T>(
+  path: string,
+  options: { auth?: boolean } = {},
+): Promise<T> {
   const url = `${getServerApiBaseUrl()}${path}`;
+  const reqHeaders: Record<string, string> = { Accept: "application/json" };
+
+  if (options.auth) {
+    const token = await getServerAuthToken();
+    if (!token) {
+      throw new ServerApiError(401, "Authentication required.");
+    }
+    reqHeaders.Authorization = `Bearer ${token}`;
+  }
+
   let response: Response;
   try {
     response = await fetch(url, {
       method: "GET",
       cache: "no-store",
-      headers: { Accept: "application/json" },
+      headers: reqHeaders,
     });
   } catch {
     throw new ServerApiError(
@@ -82,7 +107,9 @@ export function fetchPackageFacetsServer(): Promise<PackageFacets> {
 }
 
 export function fetchPackageByIdServer(id: string): Promise<PackageDetail> {
-  return serverGet<PackageDetail>(`/packages/${encodeURIComponent(id)}`);
+  return serverGet<PackageDetail>(`/packages/${encodeURIComponent(id)}`, {
+    auth: true,
+  });
 }
 
 export function fetchPackageMenuItemsServer(
@@ -90,5 +117,6 @@ export function fetchPackageMenuItemsServer(
 ): Promise<PackageMenuItemsResult> {
   return serverGet<PackageMenuItemsResult>(
     `/packages/${encodeURIComponent(id)}/menu-items`,
+    { auth: true },
   );
 }

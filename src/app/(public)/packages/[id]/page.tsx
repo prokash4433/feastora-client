@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { PackageDetails } from "@/components/packages/PackageDetails";
@@ -63,6 +63,9 @@ async function PackageDetailsLoader({
 
   if (pkgSettled.status === "rejected") {
     const reason = pkgSettled.reason;
+    if (reason instanceof ServerApiError && (reason.status === 401 || reason.status === 403)) {
+      redirect(`/register?redirect=${encodeURIComponent(`/packages/${id}`)}`);
+    }
     if (reason instanceof ServerApiError && (reason.status === 404 || reason.status === 400)) {
       notFound();
     }
@@ -84,6 +87,14 @@ async function PackageDetailsLoader({
         </div>
       </div>
     );
+  }
+
+  if (
+    menuSettled.status === "rejected" &&
+    menuSettled.reason instanceof ServerApiError &&
+    (menuSettled.reason.status === 401 || menuSettled.reason.status === 403)
+  ) {
+    redirect(`/register?redirect=${encodeURIComponent(`/packages/${id}`)}`);
   }
 
   const initialMenu = menuSettled.status === "fulfilled" ? menuSettled.value : null;

@@ -113,8 +113,6 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    setLoading(true);
-    setError(null);
 
     Promise.all([
       adminService.getStats(range, signal),
@@ -186,7 +184,11 @@ export default function AdminDashboardPage() {
           </div>
           <div className="flex gap-1 rounded-full border border-white/10 bg-black p-1">
             {RANGES.map((r) => (
-              <button key={r.value} type="button" onClick={() => setRange(r.value)}
+              <button key={r.value} type="button" onClick={() => {
+                setLoading(true);
+                setError(null);
+                setRange(r.value);
+              }}
                 className={`relative rounded-full px-3 py-1 text-xs font-medium ${range === r.value ? "text-white" : "text-neutral-500 hover:text-white"}`}>
                 {range === r.value && <motion.span layoutId="range" className="absolute inset-0 rounded-full bg-red-600" />}
                 <span className="relative">{r.label}</span>
@@ -221,7 +223,7 @@ export default function AdminDashboardPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={revenueData} margin={{ top: 22, right: 15, bottom: 0, left: 0 }}>
                   <CartesianGrid vertical={false} stroke="#ffffff40" />
-                  <XAxis dataKey="period" tickFormatter={(v) => formatDate(String(v))} padding={{ left: 15, right: 15 }}
+                  <XAxis dataKey="period" tickFormatter={(v) => formatDate(String(v)) ?? ""} padding={{ left: 15, right: 15 }}
                     stroke="#e5e5e5" fontSize={11} tickLine={false} tickMargin={10}
                     axisLine={{ stroke: "#e5e5e5", strokeWidth: 2 }} />
                   <YAxis width={50} tickCount={6} tickFormatter={shortTaka} stroke="#a3a3a3"
@@ -275,7 +277,7 @@ export default function AdminDashboardPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={bookings?.series ?? []} barGap={3}>
                   <CartesianGrid vertical={false} stroke="#ffffff0d" />
-                  <XAxis dataKey="period" tickFormatter={(v) => formatDate(String(v))} {...AXIS} />
+                  <XAxis dataKey="period" tickFormatter={(v) => formatDate(String(v)) ?? ""} {...AXIS} />
                   <YAxis width={28} allowDecimals={false} {...AXIS} />
                   <Tooltip {...TOOLTIP} cursor={{ fill: "#ffffff08" }} />
                   {["completed", "pending", "cancelled"].map((k) => (
@@ -291,7 +293,7 @@ export default function AdminDashboardPage() {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={growth}>
-                  <XAxis dataKey="period" tickFormatter={(v) => formatDate(String(v))} {...AXIS} />
+                  <XAxis dataKey="period" tickFormatter={(v) => formatDate(String(v)) ?? ""} {...AXIS} />
                   <YAxis width={28} allowDecimals={false} {...AXIS} />
                   <Tooltip {...TOOLTIP} />
                   {["customers", "managers"].map((k) => (

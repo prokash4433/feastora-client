@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Loader2, LogIn, Mail } from "lucide-react";
 import { AuthAlert } from "@/components/auth/AuthAlert";
@@ -21,6 +21,12 @@ import { AuthError, signIn, signInWithGoogle } from "@/services/auth.service";
  */
 export function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawRedirect = searchParams.get("redirect");
+  const redirectTo =
+    rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+      ? rawRedirect
+      : "/dashboard";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
@@ -51,9 +57,9 @@ export function LoginForm() {
     setPending(true);
     try {
       const user = await signIn(parsed.data);
-      setSuccess(`Welcome back, ${user.name}! Redirecting to your dashboard…`);
+      setSuccess(`Welcome back, ${user.name}! Redirecting…`);
       await new Promise((resolve) => setTimeout(resolve, 600));
-      router.push("/dashboard");
+      router.push(redirectTo);
       router.refresh();
     } catch (error) {
       setFormError(
@@ -68,7 +74,7 @@ export function LoginForm() {
     setInfo(null);
     setGooglePending(true);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(redirectTo);
       // The browser navigates to Google (or the callback) on success.
     } catch (error) {
       setFormError(
@@ -159,7 +165,11 @@ export function LoginForm() {
       <p className="mt-6 text-center text-sm text-neutral-400">
         Don’t have an account?{" "}
         <Link
-          href={AUTH_ROUTES.register}
+          href={
+            redirectTo !== "/dashboard"
+              ? `${AUTH_ROUTES.register}?redirect=${encodeURIComponent(redirectTo)}`
+              : AUTH_ROUTES.register
+          }
           className="font-semibold text-red-500 transition-colors hover:text-red-400"
         >
           Register

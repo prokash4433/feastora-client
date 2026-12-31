@@ -34,20 +34,37 @@ function resolveRole(user: object): Role {
   return role === "manager" || role === "admin" ? role : "customer";
 }
 
+function getSafeRedirect(redirectParam: string | null): string | null {
+  if (!redirectParam) return null;
+  if (!redirectParam.startsWith("/") || redirectParam.startsWith("//")) return null;
+  return redirectParam;
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
   const isAuthPage = pathname === AUTH_ROUTES.login || pathname === AUTH_ROUTES.register;
   const isDashboard = pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+  const isPackageDetails = pathname.startsWith("/packages/") && pathname !== "/packages/";
 
-  if (!isAuthPage && !isDashboard) return NextResponse.next();
+  if (!isAuthPage && !isDashboard && !isPackageDetails) return NextResponse.next();
 
   const user = await getSessionUser(request);
 
   if (isAuthPage) {
     if (user) {
-      return NextResponse.redirect(
-        new URL(DASHBOARD_ROUTES[resolveRole(user)], request.url),
-      );
+      const redirectTo =
+        getSafeRedirect(request.nextUrl.searchParams.get("redirect")) ??
+        DASHBOARD_ROUTES[resolveRole(user)];
+      return NextResponse.redirect(new URL(redirectTo, request.url));
+    }
+    return NextResponse.next();
+  }
+
+  if (isPackageDetails) {
+    if (!user) {
+      const registerUrl = new URL(AUTH_ROUTES.register, request.url);
+      registerUrl.searchParams.set("redirect", `${pathname}${search}`);
+      return NextResponse.redirect(registerUrl);
     }
     return NextResponse.next();
   }
@@ -65,5 +82,5 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
 export const config = {
   // Auth surfaces only: static assets and public pages never run this code.
-  matcher: ["/dashboard/:path*", "/login", "/register"],
+  matcher: ["/dashboard/:path*", "/packages/:id", "/login", "/register"],
 };

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import {
   Check,
@@ -62,6 +62,12 @@ function PasswordRequirements({ value }: { value: string }) {
 
 export function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawRedirect = searchParams.get("redirect");
+  const redirectTo =
+    rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+      ? rawRedirect
+      : "/dashboard";
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -157,7 +163,7 @@ export function RegisterForm() {
         `Welcome to Feastora, ${user.name}! Your account has been created — redirecting…`,
       );
       await new Promise((resolve) => setTimeout(resolve, 700));
-      router.push("/dashboard");
+      router.push(redirectTo);
       router.refresh();
     } catch (error) {
       setFormError(
@@ -173,7 +179,7 @@ export function RegisterForm() {
     setFormError(null);
     setGooglePending(true);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(redirectTo);
     } catch (error) {
       setFormError(
         error instanceof AuthError
@@ -349,7 +355,11 @@ export function RegisterForm() {
       <p className="mt-6 text-center text-sm text-neutral-400">
         Already have an account?{" "}
         <Link
-          href={AUTH_ROUTES.login}
+          href={
+            redirectTo !== "/dashboard"
+              ? `${AUTH_ROUTES.login}?redirect=${encodeURIComponent(redirectTo)}`
+              : AUTH_ROUTES.login
+          }
           className="font-semibold text-red-500 transition-colors hover:text-red-400"
         >
           Log in
