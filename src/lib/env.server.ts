@@ -25,7 +25,7 @@ const serverEnvSchema = z
     ),
     MONGODB_URI: z.preprocess(
       emptyToUndefined,
-      z.string().min(1).default("mongodb://127.0.0.1:27017/feastora"),
+      z.string().min(1).default("mongodb://Feastora_DB_USER:DuRH01ewa47OQxri@ac-vwspxhc-shard-00-00.oc3n5pn.mongodb.net:27017,ac-vwspxhc-shard-00-01.oc3n5pn.mongodb.net:27017,ac-vwspxhc-shard-00-02.oc3n5pn.mongodb.net:27017/feastoraDB?ssl=true&replicaSet=atlas-282ki6-shard-0&authSource=admin"),
     ),
     GOOGLE_CLIENT_ID: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     GOOGLE_CLIENT_SECRET: z.preprocess(emptyToUndefined, z.string().min(1).optional()),

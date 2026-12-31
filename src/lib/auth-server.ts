@@ -32,8 +32,12 @@ function createAuth(db: Db) {
   return betterAuth({
     /** Auth endpoints resolve to `${baseURL}/api/auth/*` (Next.js origin). */
     baseURL: env.NEXT_PUBLIC_APP_URL,
+    trustedOrigins: [env.NEXT_PUBLIC_APP_URL],
     secret: serverEnv.betterAuthSecret,
     database: mongodbAdapter(db),
+    advanced: {
+      useSecureCookies: process.env.NODE_ENV === "production",
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: false, // OPEN-08

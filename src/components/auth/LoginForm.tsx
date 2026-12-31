@@ -11,6 +11,7 @@ import { GoogleButton } from "@/components/auth/GoogleButton";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { AUTH_ROUTES } from "@/lib/constants";
 import { loginSchema } from "@/lib/validation";
+import { authClient } from "@/lib/auth-client";
 import { AuthError, signIn, signInWithGoogle } from "@/services/auth.service";
 
 /**
@@ -57,6 +58,12 @@ export function LoginForm() {
     setPending(true);
     try {
       const user = await signIn(parsed.data);
+      const sessionRes = await authClient.getSession();
+      if (!sessionRes.data?.user) {
+        setFormError("Session could not be verified. Please try signing in again.");
+        setPending(false);
+        return;
+      }
       setSuccess(`Welcome back, ${user.name}! Redirecting…`);
       await new Promise((resolve) => setTimeout(resolve, 600));
       router.push(redirectTo);
