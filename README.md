@@ -7,9 +7,12 @@ Feastora brings catering discovery and event booking into one platform. It provi
 - Customer: Browse packages, submit booking requests, track event progress, and make payments after service completion.
 - Catering Manager: Create and manage catering packages, review booking requests, update event progress, and monitor payments.
 - Admin: Manage users, catering managers, packages, categories, bookings, and transactions.
+  
 
 - GitHub: https://github.com/prokash4433/feastora-client
 - Live Website: https://feastora-client.vercel.app
+
+  
 Key Features
 Public Website
 - Responsive home page with featured catering packages.
