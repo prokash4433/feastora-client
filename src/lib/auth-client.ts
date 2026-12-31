@@ -10,4 +10,9 @@ import { env } from "@/lib/env";
  * The Express API never sees this cookie: only the JWT from
  * `services/auth.service.ts#getJwt` travels there (CH-2).
  */
-export const authClient = createAuthClient({ baseURL: env.NEXT_PUBLIC_APP_URL });
+export const authClient = createAuthClient({
+  baseURL: env.NEXT_PUBLIC_APP_URL,
+  fetchOptions: {
+    credentials: "include",
+  },
+});

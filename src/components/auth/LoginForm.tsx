@@ -58,7 +58,9 @@ export function LoginForm() {
     setPending(true);
     try {
       const user = await signIn(parsed.data);
-      const sessionRes = await authClient.getSession();
+      const sessionRes = await authClient.getSession({
+        fetchOptions: { cache: "no-store" },
+      });
       if (!sessionRes.data?.user) {
         setFormError("Session could not be verified. Please try signing in again.");
         setPending(false);
