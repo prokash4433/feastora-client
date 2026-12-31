@@ -17,13 +17,6 @@ import type {
   RevenueAnalytics, UserGrowthPoint,
 } from "@/types/admin";
 
-// Revenue graph er design dekhar jonno true. Ashol data dekhate false korun.
-const DEMO = false;
-
-const DEMO_REVENUE = [
-  12000, 18000, 27000, 16000, 9000, 32000, 39000, 22000, 19000, 30000, 21000, 35000,
-].map((revenue, i) => ({ period: `2026-${String(i + 1).padStart(2, "0")}`, revenue }));
-
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // "2026-01-05" -> "5 Jan", "2026-01" -> "Jan"
@@ -60,15 +53,15 @@ const TOOLTIP = {
   labelStyle: { color: "#fff", fontWeight: 600 },
 };
 
-function Panel({ title, extra, className = "", children }: {
-  title: string; extra?: ReactNode; className?: string; children: ReactNode;
+function Panel({ title, extra, children }: {
+  title: string; extra?: ReactNode; children: ReactNode;
 }) {
   return (
     <motion.section
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45 }}
-      className={`min-w-0 rounded-2xl border border-white/10 bg-gradient-to-b from-[#120303] to-[#050000] p-4 ${className}`}
+      className="min-w-0 rounded-2xl border border-white/10 bg-gradient-to-b from-[#120303] to-[#050000] p-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-white">{title}</h3>
@@ -81,7 +74,7 @@ function Panel({ title, extra, className = "", children }: {
 
 function Legend({ keys }: { keys: string[] }) {
   return (
-    <div className="flex gap-3 text-[11px] capitalize text-neutral-400">
+    <div className="flex flex-wrap gap-3 text-[11px] capitalize text-neutral-400">
       {keys.map((k) => (
         <span key={k} className="flex items-center gap-1.5">
           <span className="size-2 rounded-full" style={{ background: color(k) }} />
@@ -156,9 +149,7 @@ export default function AdminDashboardPage() {
     { label: "Revenue", value: stats?.totalRevenue, icon: DollarSign, prefix: "৳" },
   ];
 
-  const series: Array<{ period: string; revenue: number }> = DEMO
-    ? DEMO_REVENUE
-    : (revenue?.series ?? []);
+  const series = revenue?.series ?? [];
   const revenueData = series.map((point, i) => {
     const recent = series.slice(Math.max(0, i - 2), i + 1);
     const sum = recent.reduce((acc, p) => acc + p.revenue, 0);
@@ -222,26 +213,26 @@ export default function AdminDashboardPage() {
           ))}
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-3">
-          {/* Revenue Analytics */}
-          <Panel className="lg:col-span-3" title="Revenue Analytics"
-            extra={<Legend keys={["revenue", "average"]} />}>
-            <div className="h-72">
+        {/* 4 ta graph: 2 ta kore pashapashi */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          {/* 1. Revenue Analytics */}
+          <Panel title="Revenue Analytics" extra={<Legend keys={["revenue", "average"]} />}>
+            <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={revenueData} margin={{ top: 22, right: 15, bottom: 0, left: 0 }}>
                   <CartesianGrid vertical={false} stroke="#ffffff40" />
-                  <XAxis dataKey="period" tickFormatter={(v) => formatDate(String(v)) ?? ""} padding={{ left: 15, right: 15 }}
+                  <XAxis dataKey="period" tickFormatter={(v) => formatDate(String(v))} padding={{ left: 15, right: 15 }}
                     stroke="#e5e5e5" fontSize={11} tickLine={false} tickMargin={10}
                     axisLine={{ stroke: "#e5e5e5", strokeWidth: 2 }} />
-                  <YAxis width={55} tickCount={6} tickFormatter={shortTaka} stroke="#a3a3a3"
+                  <YAxis width={50} tickCount={6} tickFormatter={shortTaka} stroke="#a3a3a3"
                     fontSize={11} tickLine={false} axisLine={false} />
                   <Tooltip {...TOOLTIP} labelFormatter={(label) => formatDate(String(label))}
                     formatter={(value) => taka(Number(value))} />
                   <Line type="linear" dataKey="average" name="Average" stroke={color("average")}
-                    strokeWidth={2} dot={{ r: 4.5, fill: color("average"), strokeWidth: 0 }}
+                    strokeWidth={2} dot={{ r: 4, fill: color("average"), strokeWidth: 0 }}
                     isAnimationActive={animated} />
                   <Line type="linear" dataKey="revenue" name="Revenue" stroke={color("revenue")}
-                    strokeWidth={2} dot={{ r: 4.5, fill: color("revenue"), strokeWidth: 0 }}
+                    strokeWidth={2} dot={{ r: 4, fill: color("revenue"), strokeWidth: 0 }}
                     isAnimationActive={animated}>
                     {revenueData.length <= 12 && (
                       <LabelList dataKey="revenue" position="top" offset={9} fill="#fff" fontSize={10}
@@ -253,10 +244,11 @@ export default function AdminDashboardPage() {
             </div>
           </Panel>
 
+          {/* 2. Booking Status */}
           <Panel title="Booking Status">
-            <div className="relative h-44">
+            <div className="relative h-52">
               <ResponsiveContainer width="100%" height="100%">
-                <RadialBarChart data={rings} innerRadius="45%" outerRadius="100%" startAngle={90} endAngle={-270} barSize={9}>
+                <RadialBarChart data={rings} innerRadius="45%" outerRadius="100%" startAngle={90} endAngle={-270} barSize={11}>
                   <PolarAngleAxis type="number" domain={[0, total || 1]} tick={false} />
                   <RadialBar dataKey="count" background={{ fill: "#ffffff0d" }} cornerRadius={9} isAnimationActive={animated} />
                 </RadialBarChart>
@@ -266,23 +258,24 @@ export default function AdminDashboardPage() {
                 <span className="text-[10px] text-neutral-500">total</span>
               </div>
             </div>
-            <div className="mt-2 grid grid-cols-2 gap-1.5">
+            <div className="mt-2 flex min-h-10 flex-wrap justify-center gap-x-4 gap-y-1">
               {distribution.map((d) => (
                 <p key={d.status} className="flex items-center gap-1.5 text-[11px] capitalize text-neutral-400">
                   <span className="size-2 rounded-full" style={{ background: color(d.status) }} />
                   {d.status}
-                  <b className="ml-auto text-white">{total ? Math.round((d.count / total) * 100) : 0}%</b>
+                  <b className="text-white">{total ? Math.round((d.count / total) * 100) : 0}%</b>
                 </p>
               ))}
             </div>
           </Panel>
 
-          <Panel className="lg:col-span-2" title="Booking Analytics" extra={<Legend keys={["completed", "pending", "cancelled"]} />}>
-            <div className="h-48">
+          {/* 3. Booking Analytics */}
+          <Panel title="Booking Analytics" extra={<Legend keys={["completed", "pending", "cancelled"]} />}>
+            <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={bookings?.series ?? []} barGap={3}>
                   <CartesianGrid vertical={false} stroke="#ffffff0d" />
-                  <XAxis dataKey="period" tickFormatter={(v) => formatDate(String(v)) ?? ""} {...AXIS} />
+                  <XAxis dataKey="period" tickFormatter={(v) => formatDate(String(v))} {...AXIS} />
                   <YAxis width={28} allowDecimals={false} {...AXIS} />
                   <Tooltip {...TOOLTIP} cursor={{ fill: "#ffffff08" }} />
                   {["completed", "pending", "cancelled"].map((k) => (
@@ -293,11 +286,12 @@ export default function AdminDashboardPage() {
             </div>
           </Panel>
 
-          <Panel className="lg:col-span-3" title="User Growth" extra={<Legend keys={["customers", "managers"]} />}>
-            <div className="h-48">
+          {/* 4. User Growth */}
+          <Panel title="User Growth" extra={<Legend keys={["customers", "managers"]} />}>
+            <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={growth}>
-                  <XAxis dataKey="period" tickFormatter={(v) => formatDate(String(v)) ?? ""} {...AXIS} />
+                  <XAxis dataKey="period" tickFormatter={(v) => formatDate(String(v))} {...AXIS} />
                   <YAxis width={28} allowDecimals={false} {...AXIS} />
                   <Tooltip {...TOOLTIP} />
                   {["customers", "managers"].map((k) => (

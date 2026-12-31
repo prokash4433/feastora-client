@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AssistantButton } from "@/components/ai/AssistantButton";
@@ -23,6 +23,14 @@ import type { ChatTurn, ChatUiMessage } from "@/types/ai";
  * Mounted once in `src/app/layout.tsx`.
  */
 export function CaterProAssistant() {
+  return (
+    <Suspense fallback={null}>
+      <CaterProAssistantInner />
+    </Suspense>
+  );
+}
+
+function CaterProAssistantInner() {
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
 

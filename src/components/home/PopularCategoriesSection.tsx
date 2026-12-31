@@ -21,7 +21,7 @@ export function PopularCategoriesSection() {
     setError(null);
     try {
       const items = await listCategories(signal);
-      setCategories(items.filter((c) => c.isActive !== false).slice(0, 5));
+      setCategories(items.filter((c) => c.isActive !== false));
     } catch (err: unknown) {
       if ((err as { name?: string })?.name !== "AbortError") {
         setError(err instanceof Error ? err.message : "Failed to load catering categories.");
