@@ -1,151 +1,167 @@
 # Feastora — Client
 
-**Luxury & Elegant Catering Service Management Platform — web frontend.**
-
-[![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](https://www.typescriptlang.org)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-38bdf8)](https://tailwindcss.com)
-[![shadcn/ui](https://img.shields.io/badge/shadcn/ui-radix-white)](https://ui.shadcn.com)
-
-> **Live URL:** _to be added after deployment_ (see
-> `feastora-docs/deployment-plan.md`)
-
----
-
-## Purpose
-
-Feastora connects customers with professional catering businesses: explore
-catering packages, browse menus, request event bookings, pay securely **after**
-the service is completed, and manage everything through role-based dashboards.
-This repository is the **Next.js frontend**; the API lives in
-[`feastora-server`](../feastora-server).
-
-The project is the Feastora rebrand of the assignment
-_"CaterPro – Catering Service Management Platform"_ — functionality is preserved
-exactly.
-
-## Status
-
-**Stage 1 (foundation) complete.** Application features (auth, packages,
-bookings, payments, dashboards, AI assistant) are implemented in later stages per
-[`feastora-docs/development-roadmap.md`](../feastora-docs/development-roadmap.md).
-
-**Implemented so far**
-
-- Next.js 16 (App Router) + strict TypeScript scaffold
-- Tailwind CSS v4 + shadcn/ui (radix style) design system
-- Feastora brand foundation: Playfair Display + Inter, ivory/ink/emerald/champagne
-  tokens, light + dark themes
-- Custom 404 page and route error boundary
-- zod-validated public environment variables
-- ESLint (flat config) + Prettier + strict compiler flags
-
-## Key features (roadmap)
-
-- Public: home page, package browsing with backend search/filter/sort/pagination,
-  package details with full menus, About, Contact
-- Auth: Better Auth (email/password + Google), JWT, role-based dashboards
-- Customer: bookings, cancellation, payment after completion, payment history
-- Catering Manager: package + menu CRUD, booking requests, event status workflow,
-  revenue overview
-- Admin: users, managers, categories, packages, bookings, transactions
-- **Feastora Assistant** — Gemini-powered catering chatbot
-- Motion animations, responsive dashboards with charts, toasts, loading/empty/error
-  states
-
-## Tech stack & npm packages
-
-| Area           | Packages                                                                           |
-| -------------- | ---------------------------------------------------------------------------------- |
-| Framework      | `next` (16), `react`, `react-dom`                                                  |
-| Styling        | `tailwindcss`, `@tailwindcss/turbopack`, `tw-animate-css`, `shadcn`                |
-| UI             | `radix-ui`, `lucide-react`, `class-variance-authority`, `cn`                       |
-| Animation      | `motion`                                                                           |
-| Validation     | `zod`                                                                              |
-| Quality        | `typescript`, `eslint`, `eslint-config-next`, `eslint-config-prettier`, `prettier` |
-| Auth (Stage 2) | `better-auth` _(planned)_                                                          |
-
-## Getting started
-
-```powershell
-# 1. Install dependencies
+Feastora
+A modern catering service management platform that connects customers with catering businesses. Customers can explore catering packages, review menus, request bookings, and pay after the catering service is completed. Catering managers can manage packages and bookings, while administrators oversee platform activities.
+Project Overview
+Feastora brings catering discovery and event booking into one platform. It provides role-based dashboards for three user types:
+- Customer: Browse packages, submit booking requests, track event progress, and make payments after service completion.
+- Catering Manager: Create and manage catering packages, review booking requests, update event progress, and monitor payments.
+- Admin: Manage users, catering managers, packages, categories, bookings, and transactions.
+- 
+Key Features
+Public Website
+- Responsive home page with featured catering packages.
+- Browse all available catering packages.
+- Search packages by name.
+- Filter by catering category and price range.
+- Sort packages by price.
+- View package details, menu items, pricing, and catering manager information.
+- About Us and Contact pages.
+  
+Authentication & Authorization
+- Email and password registration and login.
+- Google authentication.
+- Role-based access control for Admin, Catering Manager, and Customer.
+- Protected frontend routes and backend APIs.
+- Secure session handling and logout.
+- New registrations receive the Customer role by default.
+  
+Customer Dashboard
+- View booking statistics and recent bookings.
+- Submit catering booking requests with event details.
+- View booking details and track event progress.
+- Cancel pending booking requests.
+- View payment history.
+- Update profile information.
+  
+Catering Manager Dashboard
+- Create, view, update, and delete catering packages.
+- Add and manage menu items inside each package.
+- Accept or reject booking requests.
+- Update event progress: Confirmed, Preparation, In Progress, and Completed.
+- View payment records and revenue information.
+- Manage business and profile information.
+  
+Admin Dashboard
+- View platform statistics.
+- Manage customers and catering managers.
+- Manage catering packages and categories.
+- View and filter all bookings.
+- Monitor transactions and platform revenue.
+  
+Payment System
+- Pay-after-service-completion workflow.
+- Customers can pay only after a booking is marked Completed.
+- Booking totals are calculated on the backend using the package price per person and guest count.
+- Backend payment verification and transaction records.
+- Protection against duplicate payments.
+  
+AI Catering Assistant
+- Helps customers explore suitable packages using event type, guest count, budget, and food preferences.
+- Explains package contents and pricing.
+- Answers common booking and payment questions.
+- Package recommendations should use actual platform data.
+  
+Technology Stack
+Update this list to match the packages and services actually used in this repository.
+Frontend
+- Next.js (App Router)
+- TypeScript
+- Tailwind CSS
+- Shadcn/UI or the UI library used in the project
+- Framer Motion / Motion
+  
+Backend
+- Node.js
+- Express.js
+- TypeScript
+- MongoDB
+  
+Authentication, Payments & AI
+- Better Auth
+- MongoDB Adapter
+- JWT
+- SSLCommerz or Stripe
+- Gemini API or another supported AI provider
+  
+Project Structure
+The repository may be organized into separate client and server applications. Example:
+feastora/
+├── client/       # Next.js frontend
+├── server/       # Express API
+└── README.md
+Adjust the structure above if your actual repository uses different folder names.
+Getting Started
+Prerequisites
+- Node.js (LTS recommended)
+- npm
+- MongoDB database
+- API credentials for the services enabled in your project
+1. Clone the Repository
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd feastora
+2. Install Dependencies
+Install dependencies in each application directory:
+cd client
 npm install
 
-# 2. Configure environment
-Copy-Item .env.example .env.local   # then edit values if needed
+cd ../server
+npm install
+3. Configure Environment Variables
+Create the required .env files in the client and server directories. Do not commit real secrets or credentials.
 
-# 3. Start the dev server (http://localhost:3000)
+Example frontend variables (use only the names required by your implementation):
+NEXT_PUBLIC_API_URL=http://localhost:5000
+Example backend variables:
+PORT=5000
+MONGODB_URI=your_mongodb_connection_string
+BETTER_AUTH_SECRET=your_auth_secret
+BETTER_AUTH_URL=http://localhost:3000
+CLIENT_URL=http://localhost:3000
+GEMINI_API_KEY=your_gemini_api_key
+Add payment-provider credentials only if payment integration is enabled. Variable names can differ depending on your implementation. Keep secret keys on the server and configure production values in your hosting provider's environment settings.
+4. Run the Applications
+Run the frontend:
+cd client
 npm run dev
-```
-
-**Prerequisites:** Node.js ≥ 20.19, and the
-[`feastora-server`](../feastora-server) API running on port 4000 for dynamic data.
-
-## Scripts
-
-| Command                           | Description                   |
-| --------------------------------- | ----------------------------- |
-| `npm run dev`                     | Start Next.js dev server      |
-| `npm run build`                   | Production build              |
-| `npm start`                       | Serve the production build    |
-| `npm run lint`                    | ESLint over the whole project |
-| `npm run typecheck`               | `tsc --noEmit` (strict)       |
-| `npm run format` / `format:check` | Prettier write / verify       |
-
-## Environment variables
-
-Defined in [`.env.example`](.env.example) — copy to `.env.local`.
-
-| Variable                   | Purpose                                               |
-| -------------------------- | ----------------------------------------------------- |
-| `NEXT_PUBLIC_API_BASE_URL` | Express API base URL (`http://localhost:5000/api/v1`) |
-| `NEXT_PUBLIC_APP_URL`      | Public URL of this app                                |
-
-> All secrets (Stripe, Gemini, MongoDB, Better Auth secret) live **only** on the
-> server. Never prefix a secret with `NEXT_PUBLIC_`.
-
-## Project structure
-
-```
-src/
-├── app/
-│   ├── layout.tsx            # Root layout: fonts, metadata, AuthProvider
-│   ├── error.tsx             # Route error boundary
-│   ├── not-found.tsx         # Custom 404
-│   ├── proxy.ts              # Next 16 proxy — auth guards (Stage 2)
-│   ├── (public)/             # /, /packages, /packages/[id], /about, /contact
-│   ├── (auth)/               # /login, /register
-│   └── (dashboard)/dashboard/# customer / manager / admin dashboards
-├── components/
-│   ├── ui/                   # shadcn/ui primitives
-│   ├── shared/               # Logo, Button, Modal, Loader, states, Pagination
-│   ├── layout/               # Navbar, Footer, MobileMenu, UserDropdown
-│   └── <feature>/            # home, packages, booking, dashboard, ai
-├── lib/
-│   ├── env.ts                # zod-validated NEXT_PUBLIC_* env
-│   ├── api-client.ts         # typed fetch transport (envelope + ApiError)
-│   ├── auth-client.ts        # Better Auth client (Stage 2)
-│   ├── constants.ts          # nav links, auth and dashboard routes
-│   ├── validation/           # client-side zod schemas (Stage 2+)
-│   └── utils.ts              # cn() helper
-├── services/                 # domain API services, one per resource
-├── hooks/                    # useAuth, useDebounce, useMediaQuery
-├── providers/                # AuthProvider (session context)
-├── types/                    # shared DTOs: api, auth, package, booking, payment
-└── utils/                    # format (money/dates) + form validators
-public/
-├── images/{hero,packages,categories,menu-items,testimonials}/
-├── logo/
-└── icons/
-```
-
-## Documentation
-
-Architecture, requirements, API, database, security, roadmap, and deployment
-docs live in the shared
-[`feastora-docs`](../feastora-docs/README.md) folder — start with
-[`project-overview.md`](../feastora-docs/project-overview.md).
-
-## License
-
-Private project — all rights reserved.
+Run the backend in a separate terminal:
+cd server
+npm run dev
+Use the scripts defined in each application's package.json if they differ from these examples.
+Booking & Payment Workflow
+1. A customer selects a catering package and submits event information.
+2. The backend reads the package price from the database and calculates the total.
+3. The catering manager accepts or rejects the booking request.
+4. For an accepted request, the manager updates the event progress.
+5. The manager marks the service as Completed after the event.
+6. The customer can then pay the full booking amount through the payment gateway.
+7. The backend verifies the payment before updating the payment status to Paid.
+   
+Security
+- Validate input on both frontend and backend.
+- Enforce authentication and role permissions on protected APIs.
+- Do not trust prices or totals sent by the frontend.
+- Verify payment responses on the backend.
+- Keep database credentials, authentication secrets, and API keys in environment variables.
+- Restrict users to resources they are authorized to access.
+  
+Deployment
+Deploy the frontend and backend using your chosen hosting providers. Before submitting or sharing the live site, verify:
+- Production environment variables are configured.
+- CORS allows only the required frontend origin(s).
+- API endpoints work in production.
+- Direct route access and page refreshes work correctly.
+- Authentication and role-based authorization work after refresh.
+- Payment verification works in the deployed environment.
+- No secret credentials are exposed in the client bundle or GitHub repository.
+  
+Future Improvements
+- PDF quotation or booking summary generation.
+- Email notifications for booking and payment updates.
+- Customer wishlist for catering packages.
+- Event calendar for catering managers.
+  
+Author
+Your Name
+- GitHub: <YOUR_GITHUB_PROFILE_URL>
+- Live Website: <YOUR_LIVE_WEBSITE_URL>
