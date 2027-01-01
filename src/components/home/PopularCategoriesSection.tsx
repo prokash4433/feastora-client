@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { motion, useReducedMotion, type Variants } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { motion, useMotionValue, useReducedMotion, useSpring, type Variants } from "motion/react";
 import { AlertCircle, RefreshCw, UtensilsCrossed } from "lucide-react";
 import { listCategories } from "@/services/category.service";
 import type { Category } from "@/types/package";
@@ -27,12 +27,132 @@ const cardVariants: Variants = {
     rotateX: 0,
     transition: { type: "spring", stiffness: 110, damping: 16 },
   },
-  hover: {
-    y: -12,
-    scale: 1.03,
-    transition: { type: "spring", stiffness: 260, damping: 18 },
-  },
+  hover: { y: -12, scale: 1.03, transition: { type: "spring", stiffness: 260, damping: 18 } },
 };
+
+function NetBackground() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const reduceMotion = useReducedMotion();
+  const glowX = useMotionValue(-600);
+  const glowY = useMotionValue(-600);
+  const x = useSpring(glowX, { stiffness: 80, damping: 20 });
+  const y = useSpring(glowY, { stiffness: 80, damping: 20 });
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const section = canvas?.closest("section");
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !section || !ctx) return;
+
+    const SPACING = 14; // choto korle jal ghono hobe
+    const RADIUS = 280; // mouse koto dur theke tanbe
+    let width = 0;
+    let height = 0;
+    let cols = 0;
+    let frame = 0;
+    let nodes: { hx: number; hy: number; x: number; y: number; vx: number; vy: number }[] = [];
+    const mouse = { x: -9999, y: -9999 };
+
+    const draw = (time: number) => {
+      ctx.clearRect(0, 0, width, height);
+
+      if (!reduceMotion) {
+        nodes.forEach((n) => {
+          let tx = n.hx + Math.sin(time / 900 + n.hy / 60) * 4;
+          let ty = n.hy + Math.cos(time / 1100 + n.hx / 70) * 4;
+          const distance = Math.hypot(mouse.x - n.hx, mouse.y - n.hy);
+          if (distance < RADIUS) {
+            const pull = (1 - distance / RADIUS) * 0.9;
+            tx += (mouse.x - tx) * pull;
+            ty += (mouse.y - ty) * pull;
+          }
+          n.vx = (n.vx + (tx - n.x) * 0.06) * 0.82;
+          n.vy = (n.vy + (ty - n.y) * 0.06) * 0.82;
+          n.x += n.vx;
+          n.y += n.vy;
+        });
+      }
+
+      ctx.strokeStyle = "rgba(239,68,68,0.18)";
+      ctx.beginPath();
+      nodes.forEach((n, i) => {
+        const right = i % cols < cols - 1 ? nodes[i + 1] : undefined;
+        for (const other of [right, nodes[i + cols]]) {
+          if (!other) continue;
+          ctx.moveTo(n.x, n.y);
+          ctx.lineTo(other.x, other.y);
+        }
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(248,113,113,0.7)";
+      nodes.forEach((n) => ctx.fillRect(n.x - 0.7, n.y - 0.7, 1.4, 1.4));
+    };
+
+    const loop = (time: number) => {
+      draw(time);
+      frame = requestAnimationFrame(loop);
+    };
+
+    const resize = () => {
+      const dpr = window.devicePixelRatio || 1;
+      width = section.clientWidth;
+      height = section.clientHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cols = Math.ceil(width / SPACING) + 1;
+      const rows = Math.ceil(height / SPACING) + 1;
+      nodes = Array.from({ length: cols * rows }, (_, i) => {
+        const hx = (i % cols) * SPACING;
+        const hy = Math.floor(i / cols) * SPACING;
+        return { hx, hy, x: hx, y: hy, vx: 0, vy: 0 };
+      });
+      if (reduceMotion) draw(0);
+    };
+
+    const move = (e: PointerEvent) => {
+      const rect = section.getBoundingClientRect();
+      mouse.x = e.clientX - rect.left;
+      mouse.y = e.clientY - rect.top;
+      glowX.set(mouse.x - 250);
+      glowY.set(mouse.y - 250);
+    };
+
+    const leave = () => {
+      mouse.x = -9999;
+      mouse.y = -9999;
+      glowX.set(-600);
+      glowY.set(-600);
+    };
+
+    const observer = new ResizeObserver(resize);
+    observer.observe(section);
+    if (!reduceMotion) {
+      section.addEventListener("pointermove", move);
+      section.addEventListener("pointerleave", leave);
+      frame = requestAnimationFrame(loop);
+    }
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      section.removeEventListener("pointermove", move);
+      section.removeEventListener("pointerleave", leave);
+    };
+  }, [reduceMotion, glowX, glowY]);
+
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+      <div className="absolute inset-0 bg-[linear-gradient(135deg,#000_0%,#000_65%,#33040a_82%,#85101a_100%)]" />
+      <motion.div
+        style={{ x, y }}
+        className="absolute left-0 top-0 size-[500px] rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.3),transparent_65%)]"
+      />
+      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
+    </div>
+  );
+}
 
 function pickCategories(items: Category[]) {
   return items
@@ -50,17 +170,15 @@ export function PopularCategoriesSection() {
   const [error, setError] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
 
-  const fetchCategories = useCallback(async (signal?: AbortSignal) => {
+  const fetchCategories = useCallback(async () => {
     try {
-      const items = await listCategories(signal);
-      if (signal?.aborted) return;
+      const items = await listCategories();
       setCategories(pickCategories(items));
       setError(null);
     } catch (err: unknown) {
-      if (signal?.aborted || (err as { name?: string })?.name === "AbortError") return;
       setError(err instanceof Error ? err.message : "Failed to load catering categories.");
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      setLoading(false);
     }
   }, []);
 
@@ -83,11 +201,7 @@ export function PopularCategoriesSection() {
 
   return (
     <section className="relative isolate overflow-hidden bg-black py-20 text-white md:py-28">
-      {/* 90% black, 10% red */}
-      <div
-        aria-hidden
-        className="absolute inset-0 -z-10 bg-[linear-gradient(135deg,#000_0%,#000_90%,#2a0306_94%,#6b0b12_100%)]"
-      />
+      <NetBackground />
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <motion.div
@@ -111,20 +225,15 @@ export function PopularCategoriesSection() {
         {loading && (
           <div className={GRID}>
             {Array.from({ length: 5 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-80 animate-pulse rounded-2xl border border-white/10 bg-neutral-900/80"
-              />
+              <div key={i} className="h-80 animate-pulse rounded-2xl bg-neutral-900/80" />
             ))}
           </div>
         )}
 
         {!loading && error && (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-red-500/30 bg-red-500/10 p-10 text-center">
+          <div className="flex flex-col items-center rounded-2xl border border-red-500/30 bg-red-500/10 p-10 text-center">
             <AlertCircle className="h-8 w-8 text-red-400" />
-            <p className="mt-3 font-heading text-base font-semibold">
-              Unable to Load Categories
-            </p>
+            <p className="mt-3 font-heading font-semibold">Unable to Load Categories</p>
             <p className="mt-1 text-sm text-red-200/80">{error}</p>
             <button
               type="button"
@@ -165,12 +274,7 @@ export function PopularCategoriesSection() {
               >
                 <motion.div
                   animate={reduceMotion ? undefined : { y: [0, -8, 0] }}
-                  transition={{
-                    duration: 4,
-                    delay: idx * 0.35,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
+                  transition={{ duration: 4, delay: idx * 0.35, repeat: Infinity, ease: "easeInOut" }}
                   className="group relative h-full overflow-hidden rounded-2xl border border-white/10 bg-neutral-900 shadow-xl transition-[border-color,box-shadow] duration-300 hover:border-red-500/60 hover:shadow-[0_24px_55px_-15px_rgba(220,38,38,0.65)]"
                 >
                   <Link
@@ -185,18 +289,15 @@ export function PopularCategoriesSection() {
                       className="object-cover transition-transform duration-700 group-hover:rotate-2 group-hover:scale-[1.15]"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black via-black/55 to-transparent" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-red-900/70 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
                     <div className="absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent transition-[left] duration-700 group-hover:left-[150%]" />
 
                     <div className="absolute inset-x-0 bottom-0 p-5">
-                      <div className="mb-3 flex size-10 items-center justify-center rounded-xl border border-amber-400/30 bg-red-600/90 shadow-lg backdrop-blur-sm transition-transform duration-500 group-hover:rotate-[360deg]">
+                      <div className="mb-3 flex size-10 items-center justify-center rounded-xl border border-amber-400/30 bg-red-600/90 shadow-lg transition-transform duration-500 group-hover:rotate-[360deg]">
                         <UtensilsCrossed className="h-5 w-5" />
                       </div>
                       <h3 className="font-heading text-base font-bold">{cat.name}</h3>
                       {cat.description && (
-                        <p className="mt-1 line-clamp-2 text-xs text-neutral-300">
-                          {cat.description}
-                        </p>
+                        <p className="mt-1 line-clamp-2 text-xs text-neutral-300">{cat.description}</p>
                       )}
                     </div>
                   </Link>
