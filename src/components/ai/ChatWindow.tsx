@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { Eraser, ShieldCheck, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Eraser, ShieldCheck, Sparkles, X } from "lucide-react";
 import { ChatInput } from "@/components/ai/ChatInput";
 import { ChatLoadingState } from "@/components/ai/ChatLoadingState";
 import { ChatMessage } from "@/components/ai/ChatMessage";
-import { SuggestedPrompts } from "@/components/ai/SuggestedPrompts";
 import { TypingIndicator } from "@/components/ai/TypingIndicator";
+import { cn } from "@/lib/utils";
 import type { ChatUiMessage } from "@/types/ai";
 
 interface ChatWindowProps {
@@ -43,6 +43,8 @@ export function ChatWindow({
   inputRef,
 }: ChatWindowProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const suggestionsRef = useRef<HTMLDivElement | null>(null);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const isFirstReply = pending && messages.filter((m) => !m.error).length <= 1;
 
   // Stick to the newest turn whenever the transcript or pending state moves.
@@ -51,6 +53,52 @@ export function ChatWindow({
     if (!node) return;
     node.scrollTop = node.scrollHeight;
   }, [messages.length, pending]);
+
+  // Close suggestions on outside click or Escape key.
+  useEffect(() => {
+    if (!suggestionsOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        suggestionsRef.current &&
+        !suggestionsRef.current.contains(event.target as Node)
+      ) {
+        setSuggestionsOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSuggestionsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [suggestionsOpen]);
+
+  const handleInputChange = useCallback(
+    (value: string) => {
+      if (suggestionsOpen) setSuggestionsOpen(false);
+      onInputChange(value);
+    },
+    [onInputChange, suggestionsOpen],
+  );
+
+  const handleSend = useCallback(() => {
+    setSuggestionsOpen(false);
+    onSend();
+  }, [onSend]);
+
+  const handleSelectSuggestion = useCallback(
+    (prompt: string) => {
+      setSuggestionsOpen(false);
+      onInputChange(prompt);
+      inputRef.current?.focus();
+    },
+    [inputRef, onInputChange],
+  );
 
   return (
     <section
@@ -146,24 +194,57 @@ export function ChatWindow({
       </div>
 
       {/* ── Composer ───────────────────────────────────────────── */}
-      <footer className="space-y-3 border-t border-white/10 bg-neutral-950/80 px-4 py-3">
-        {!pending && (
-          <SuggestedPrompts
-            prompts={prompts}
-            onSelect={(prompt) => {
-              onInputChange(prompt);
-              inputRef.current?.focus();
-            }}
-            disabled={pending}
-          />
+      <footer ref={suggestionsRef} className="relative space-y-2 border-t border-white/10 bg-neutral-950/80 px-4 py-3">
+        {prompts.length > 0 && (
+          <div
+            role="region"
+            aria-label="Suggested Questions"
+            className={cn(
+              "absolute right-4 bottom-full left-4 z-20 mb-2 origin-bottom-right rounded-2xl border border-white/10 bg-neutral-950/95 p-3 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.95)] backdrop-blur-xl transition-all duration-200 sm:left-auto sm:w-80",
+              suggestionsOpen
+                ? "pointer-events-auto translate-y-0 opacity-100"
+                : "pointer-events-none translate-y-2 opacity-0",
+            )}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-neutral-300">
+                <Sparkles className="h-3.5 w-3.5 text-red-400" aria-hidden="true" />
+                Suggested Questions
+              </span>
+              <button
+                type="button"
+                onClick={() => setSuggestionsOpen(false)}
+                aria-label="Close suggested questions"
+                className="rounded-md p-1 text-neutral-400 transition-colors hover:bg-white/5 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="max-h-52 space-y-1.5 overflow-y-auto pr-1 [scrollbar-width:thin]">
+              {prompts.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => handleSelectSuggestion(prompt)}
+                  className="w-full rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2 text-left text-xs leading-snug text-neutral-200 transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
 
         <ChatInput
           value={input}
-          onChange={onInputChange}
-          onSend={onSend}
+          onChange={handleInputChange}
+          onSend={handleSend}
           sendDisabled={pending}
           inputRef={inputRef}
+          hasSuggestions={prompts.length > 0 && !pending}
+          suggestionsOpen={suggestionsOpen}
+          onToggleSuggestions={() => setSuggestionsOpen((prev) => !prev)}
         />
 
         <p className="flex items-center justify-center gap-1.5 text-[10px] text-neutral-600">
