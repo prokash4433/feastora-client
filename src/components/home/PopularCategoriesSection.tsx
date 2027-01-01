@@ -17,11 +17,16 @@ export function PopularCategoriesSection() {
   const [error, setError] = useState<string | null>(null);
 
   const fetchCategories = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true);
-    setError(null);
     try {
       const items = await listCategories(signal);
-      setCategories(items.filter((c) => c.isActive !== false));
+      const unique = items
+        .filter((c) => c.isActive !== false)
+        .filter(
+          (cat, index, arr) =>
+            arr.findIndex((other) => other.id === cat.id || other.slug === cat.slug) === index,
+        )
+        .slice(0, 5);
+      setCategories(unique);
     } catch (err: unknown) {
       if ((err as { name?: string })?.name !== "AbortError") {
         setError(err instanceof Error ? err.message : "Failed to load catering categories.");
@@ -33,12 +38,35 @@ export function PopularCategoriesSection() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetchCategories(controller.signal);
-    return () => controller.abort();
-  }, [fetchCategories]);
+    let active = true;
+    listCategories(controller.signal)
+      .then((items) => {
+        if (!active) return;
+        const unique = items
+          .filter((c) => c.isActive !== false)
+          .filter(
+            (cat, index, arr) =>
+              arr.findIndex((other) => other.id === cat.id || other.slug === cat.slug) === index,
+          )
+          .slice(0, 5);
+        setCategories(unique);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (!active || (err as { name?: string })?.name === "AbortError") return;
+        setError(err instanceof Error ? err.message : "Failed to load catering categories.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
 
   return (
-    <section className="bg-neutral-950 py-20 text-white md:py-28">
+    <section className="bg-neutral-50 py-20 text-neutral-900 dark:bg-neutral-950 dark:text-white md:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
@@ -47,23 +75,23 @@ export function PopularCategoriesSection() {
           transition={{ duration: 0.55 }}
           className="mb-12"
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-400">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-600 dark:text-amber-400">
             Event Specialties
           </p>
-          <h2 className="mt-2 font-heading text-3xl font-bold tracking-tight text-white sm:text-4xl">
+          <h2 className="mt-2 font-heading text-3xl font-bold tracking-tight text-neutral-900 dark:text-white sm:text-4xl">
             Popular Catering Categories
           </h2>
-          <p className="mt-2 max-w-2xl text-sm text-neutral-400 sm:text-base">
+          <p className="mt-2 max-w-2xl text-sm text-neutral-600 dark:text-neutral-400 sm:text-base">
             Explore curated culinary styles tailored for every milestone and gathering.
           </p>
         </motion.div>
 
         {loading && (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
             {Array.from({ length: 5 }).map((_, i) => (
               <div
                 key={i}
-                className="h-80 animate-pulse rounded-2xl border border-white/10 bg-neutral-900"
+                className="h-80 animate-pulse rounded-2xl border border-neutral-200 bg-neutral-200/70 dark:border-white/10 dark:bg-neutral-900"
               />
             ))}
           </div>
@@ -78,7 +106,11 @@ export function PopularCategoriesSection() {
             <p className="mt-1 text-sm text-red-200/80">{error}</p>
             <button
               type="button"
-              onClick={() => void fetchCategories()}
+              onClick={() => {
+                setLoading(true);
+                setError(null);
+                void fetchCategories();
+              }}
               className="mt-4 inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -94,7 +126,7 @@ export function PopularCategoriesSection() {
         )}
 
         {!loading && !error && categories.length > 0 && (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
             {categories.map((cat, idx) => (
               <motion.div
                 key={cat.id}
